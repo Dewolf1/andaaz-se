@@ -55,6 +55,8 @@ def render(report):
     header = "".join(f"<th scope='col'>{ARMS[name]}</th>" for name in names)
     rows = []
     for label, branch, key in ROWS:
+        if "pooled" in report and branch == "usage":
+            label = "Total " + label.lower()
         cells = "".join(f"<td>{escape(format_value(lookup(arms[name], branch, key)))}</td>"
                         for name in names)
         rows.append(f"<tr><th scope='row'>{escape(label)}</th>{cells}</tr>")

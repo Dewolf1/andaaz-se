@@ -258,16 +258,19 @@ function Recipe({ data }: { data: Result }) {
     return () => player?.pause();
   }, []);
   const step = steps[index];
-  const ingredient = ingredients.find((i) =>
-    step.action_ms != null
-      ? i.visual_ms === step.action_ms && i.speech_ms === step.speech_ms
-      : step.speech_ms != null && i.speech_ms === step.speech_ms,
-  );
+  // Multiple instructions may share a transcript segment. Only a linked
+  // action can identify an ingredient for the active step.
+  const ingredient =
+    step.action_ms == null
+      ? undefined
+      : ingredients.find(
+          (i) =>
+            i.visual_ms === step.action_ms && i.speech_ms === step.speech_ms,
+        );
   const phrase =
-    ingredient?.original_phrase ??
-    (step.action_ms === null && step.speech_ms !== null
+    step.action_ms === null && step.speech_ms !== null
       ? step.instruction
-      : null);
+      : ingredient?.original_phrase;
   const uncertainMatch = alignment.some(
     (a) => a.match_type === "uncertain_match",
   );

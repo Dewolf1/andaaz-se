@@ -15,7 +15,7 @@ from pathlib import Path
 
 from backend.aws_adapter import ProcessingError, add_aws_arguments, configured_adapter
 from evaluation.annotations import source_metadata
-from evaluation.protocol import read
+from evaluation.protocol import digest as config_digest, read
 from evaluation.run_alignment_fixture import run
 
 MAX_BYTES = 150 * 1024 * 1024
@@ -24,6 +24,10 @@ JOB_PATH = re.compile(r"/api/jobs/([0-9a-f]{32})(?:/(recipe|media|cues/([0-9]{1,
 
 class UploadConflict(Exception):
     """An upload key was reused for different bytes."""
+
+
+def processing_key(adapter):
+    return "offline" if adapter is None else config_digest(adapter.processing_config())
 
 
 class Jobs:
@@ -35,7 +39,10 @@ class Jobs:
         self.pool = ThreadPoolExecutor(max_workers=1)
         with closing(sqlite3.connect(self.db)) as db, db:
             db.execute("""CREATE TABLE IF NOT EXISTS jobs (
-                id TEXT PRIMARY KEY, mode TEXT NOT NULL, status TEXT NOT NULL, error TEXT)""")
+                id TEXT PRIMARY KEY, mode TEXT NOT NULL, status TEXT NOT NULL, error TEXT, processing_key TEXT)""")
+            # Leave old jobs unbound. A restart must never authorize an older upload.
+            if "processing_key" not in {row[1] for row in db.execute("PRAGMA table_info(jobs)")}:
+                db.execute("ALTER TABLE jobs ADD COLUMN processing_key TEXT")
             db.execute("""CREATE TABLE IF NOT EXISTS upload_keys (
                 key TEXT PRIMARY KEY, digest TEXT NOT NULL, job_id TEXT NOT NULL)""")
             db.execute("UPDATE jobs SET status = 'queued' WHERE status = 'processing'")
@@ -44,6 +51,7 @@ class Jobs:
             self.pool.submit(self.process, job, mode)
 
     def create(self, mode, source=None, length=0, upload_key=None):
+        binding = processing_key(self.adapter) if mode == "upload" else None
         job = uuid.uuid4().hex
         folder = self.root / job
         folder.mkdir(mode=0o700)
@@ -73,7 +81,8 @@ class Jobs:
                         existing = db.execute("SELECT digest, job_id FROM upload_keys WHERE key = ?",
                                               (upload_key,)).fetchone()
                 if existing is None:
-                    db.execute("INSERT INTO jobs VALUES (?, ?, 'queued', NULL)", (job, mode))
+                    db.execute("INSERT INTO jobs (id, mode, status, processing_key) VALUES (?, ?, 'queued', ?)",
+                               (job, mode, binding))
         except sqlite3.Error:
             shutil.rmtree(folder)
             raise
@@ -92,7 +101,7 @@ class Jobs:
     def get(self, job):
         with closing(sqlite3.connect(self.db)) as db:
             db.row_factory = sqlite3.Row
-            row = db.execute("SELECT * FROM jobs WHERE id = ?", (job,)).fetchone()
+            row = db.execute("SELECT id, mode, status, error FROM jobs WHERE id = ?", (job,)).fetchone()
         return dict(row) if row else None
 
     def process(self, job, mode):
@@ -114,13 +123,18 @@ class Jobs:
                     )
                 self.set_state(job, "ready")
                 return
+            adapter = self.adapter
+            with closing(sqlite3.connect(self.db)) as db:
+                row = db.execute("SELECT processing_key FROM jobs WHERE id = ?", (job,)).fetchone()
+            if row is None or row[0] != processing_key(adapter):
+                raise ProcessingError("aws_config_changed")
             metadata = source_metadata(folder / "source.mp4")
             if metadata["duration_ms"] > 300000:
                 self.set_state(job, "failed", "duration_limit")
-            elif self.adapter is None:
+            elif adapter is None:
                 self.set_state(job, "failed", "aws_processing_unavailable")
             else:
-                self.adapter.process(job, folder, metadata)
+                adapter.process(job, folder, metadata)
                 self.set_state(job, "ready")
         except ProcessingError as error:
             self.set_state(job, "failed", str(error))

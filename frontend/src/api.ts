@@ -47,6 +47,8 @@ export class TerminalError extends Error {}
 const errors: Record<string, string> = {
   aws_processing_unavailable:
     "Cloud processing is off. The worker cannot extract a recipe from this upload.",
+  aws_config_changed:
+    "Processing settings changed or could not be verified. Check approval before starting a new upload.",
   duration_limit: "Choose a video no longer than five minutes.",
   recipe_unavailable: "The recipe is unavailable. Check the job again.",
   idempotency_key_conflict: "Choose the video again to start a new upload.",

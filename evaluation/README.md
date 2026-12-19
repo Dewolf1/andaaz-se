@@ -58,7 +58,7 @@ A timestamp maps to the uniquely nearest annotated interval within the frozen to
 
 Add `--rubric rubric.json --baseline-review a-review.json --no-agent-review b-review.json` to the compare command and use a new output path. Without reviews the report explicitly marks semantic metrics pending. Frozen artifacts support deterministic rescoring. Live inference can vary.
 
-Pool saved reports with `uv run --locked python -m evaluation.comparison pool report1.json report2.json --out pooled.json`. This retains per-recording results and pools counts before dividing. Duplicate recordings, mixed origins or splits, different comparison settings and mixed review status are rejected. Keep raw service timings and usage per arm. Report pricing assumptions separately once the account and geography are known.
+Pool saved reports with `uv run --locked python -m evaluation.comparison pool report1.json report2.json --out pooled.json`. This retains per-recording results and pools counts before dividing. Duplicate recordings, mixed origins or splits, different comparison settings and mixed review status are rejected. Each arm sums calls, elapsed time and token counts independently. If any recording lacks a measurement, its corresponding total stays unknown. Zero remains a measured value. Total elapsed time sums individual durations, including any overlap. Report pricing assumptions separately once the account and geography are known.
 
 ## Run the synthetic no-agent pipeline
 

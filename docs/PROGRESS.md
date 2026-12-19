@@ -215,3 +215,30 @@ Starting from main revision `5eb7b52`, reviewed all five open issues and recent 
 At upstream revision `fbe414b`, ran `python -m unittest discover -s tests -v` in the locked Python 3.12 environment. All 27 tests passed in 26.213 seconds. Ran `python -m backend.local_api --data private/issue3-rehearsal/jobs` with AWS disabled, served the frontend using `node node_modules/vite/bin/vite.js --port 5181` from frontend, and generated the card with `python -m evaluation.demo_card evaluation/fixtures/clear/expected.json --out private/issue3-rehearsal/card.html`. Captured five captioned views of the UI and card and one view of the actual offline test summary. No private footage appears in the captures.
 
 Exported from the repository root with `ffmpeg -v error -framerate 1/8 -i private/issue3-rehearsal/%d.png -vf fps=24 -c:v libx264 -pix_fmt yuv420p -movflags +faststart evaluation/synthetic-rehearsal.mp4`. Verified all frames decoded with `ffmpeg -v error -xerror -i evaluation/synthetic-rehearsal.mp4 -f null -`. ffprobe reported 48.000 seconds and 527893 bytes. The public repo opened in a fresh signed-out Chrome context with HTTP 200. See [release status](../evaluation/RELEASE.md#synthetic-rehearsal-and-current-status). Next action is independent source annotation upon receipt of the consented excerpt, followed by scoring the #12 handoff and verifying the final permitted demo.
+
+## Issues 22–26, offline regression checks, 20 December 2026
+
+Based on `d502f99`. All 32 Python tests passed in 14.009 seconds. TypeScript, Vite, formatting, diff checks and headless Edge checks passed. All service responses were mocked. No recording or live AWS access was used.
+
+| Issue | Observed result |
+| --- | --- |
+| #22 | An offline upload resumed under cloud settings made zero adapter calls. Changed or missing settings blocked recovery, matching settings resumed, and same-key retries returned the original job. |
+| #23 | Required inspection failed on a mocked service error and invalid frame IDs. A valid inspection followed by abstention passed. A skipped round made no inspection request. |
+| #24 | The 60-second synthetic 10 fps clip produced five frames, one eligible pair at 29.8 and 30.8 seconds and one JPEG with two extraction requests. Actual cue usefulness remains untested. |
+| #25 | At a shared speech timestamp, the audio-only step retained its own quote and no milk estimate. Browser checks covered the fixture and simulated upload at 1366 and 375 px. |
+| #26 | Pooling the saved clear fixture and rendering the card preserved model calls of 1, 0 and 3. Missing elapsed times remained unavailable. |
+
+Commands from the repository root in PowerShell
+
+```powershell
+$env:AWS_EC2_METADATA_DISABLED='true'
+.venv/Scripts/python.exe -m unittest discover -s tests -v
+git diff --check
+Set-Location frontend
+node_modules/.bin/prettier.cmd --check --end-of-line auto src/main.tsx src/api.ts browser-check.js
+npm.cmd run typecheck
+npm.cmd run build
+node output/verify13.mjs
+```
+
+The ignored Windows runner invokes [browser-check.js](../frontend/browser-check.js) against Vite and a local worker with AWS disabled. See the [frontend instructions](../frontend/README.md) for a fresh checkout. Next, verify identity and permissions privately under #14 and check real cue relevance only after #1 approval.

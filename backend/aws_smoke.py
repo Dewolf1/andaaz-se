@@ -39,6 +39,26 @@ def estimate_usage(extraction_calls, model_call_budget):
     }
 
 
+def inspection_outcomes(relook):
+    # Keep attempted requests in the usage count even if validation fails.
+    # Only the review trace records which observations actually passed validation.
+    results = {"successful": 0, "failed": 0, "skipped": 0}
+    for review in relook["relook_reviews"]:
+        for entry in review["trace"]:
+            if entry["tool"] != "inspect_frames":
+                continue
+            if entry["status"] != "inspected":
+                results["failed"] += 1
+            elif entry["frame_ids"]:
+                results["successful"] += 1
+            else:
+                results["skipped"] += 1
+    attempts = relook.get("inspection_model_calls", 0)
+    if not results["successful"] <= attempts <= results["successful"] + results["failed"]:
+        raise ValueError("inspection attempts differ from the review trace")
+    return results
+
+
 def verify_run(folder, metadata):
     pack = read(folder / "pack.json")
     protocol, fingerprint = verify_pack(pack)
@@ -68,6 +88,7 @@ def verify_run(folder, metadata):
             "visual_events": len(events["visual"]), "recipe_steps": len(recipe.steps),
             "extraction_model_calls": capture["usage"]["model_calls"], "baseline_model_calls": 1,
             "relook_model_calls": usage.model_calls, "inspection_model_calls": inspections,
+            "inspection_outcomes": inspection_outcomes(relook),
             "relook_outcomes": outcomes}
 
 
@@ -82,7 +103,7 @@ def main(argv=None, *, adapter_factory=configured_adapter):
     parser.add_argument("--model-call-budget", type=int,
                         help="Compare an offline estimate with a total model call limit")
     parser.add_argument("--require-inspection", action="store_true",
-                        help="Fail unless the re-look tool sends frames for inspection")
+                        help="Fail unless the re-look tool captures a valid inspection response")
     add_aws_arguments(parser)
     parser.set_defaults(aws_evaluate=True, aws_max_calls=2)
     args = parser.parse_args(argv)
@@ -124,8 +145,10 @@ def main(argv=None, *, adapter_factory=configured_adapter):
             return 1
         summary = verify_run(folder, metadata)
         result = {"status": "passed", "job_id": job, "artifacts": str(folder), **summary}
-        if args.require_inspection and not summary["inspection_model_calls"]:
-            result.update(status="failed", error="inspection_not_exercised")
+        inspections = summary["inspection_outcomes"]
+        if args.require_inspection and not inspections["successful"]:
+            error = "inspection_failed" if inspections["failed"] else "inspection_not_exercised"
+            result.update(status="failed", error=error)
             print(json.dumps(result), file=sys.stderr)
             return 1
         print(json.dumps(result, indent=2))
