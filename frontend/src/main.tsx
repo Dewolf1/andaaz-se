@@ -168,18 +168,20 @@ function App() {
   );
 }
 function UploadForm({ submit }: { submit: (job: RequestJob) => void }) {
-  const [file, set] = useState<File>();
+  const [file, setFile] = useState<File>();
+  const [consented, setConsented] = useState(false);
   const invalid =
     file &&
     (!file.size ||
       !file.name.toLowerCase().endsWith(".mp4") ||
       file.size > 150 * 1024 ** 2);
+  const canSubmit = file && !invalid && consented;
   return (
     <form
       className="panel center"
       onSubmit={(e) => {
         e.preventDefault();
-        if (file && !invalid) submit({ file, key: crypto.randomUUID() });
+        if (canSubmit) submit({ file, key: crypto.randomUUID() });
       }}
     >
       <h1>Upload a cooking video</h1>
@@ -189,7 +191,10 @@ function UploadForm({ submit }: { submit: (job: RequestJob) => void }) {
         type="file"
         required
         accept="video/mp4,.mp4"
-        onChange={(e) => set(e.target.files?.[0])}
+        onChange={(e) => {
+          setFile(e.currentTarget.files?.[0]);
+          setConsented(false);
+        }}
       />
       {invalid && (
         <p role="alert">Choose a non-empty MP4 within the size limit.</p>
@@ -199,10 +204,16 @@ function UploadForm({ submit }: { submit: (job: RequestJob) => void }) {
         sends the video there when enabled.
       </p>
       <label>
-        <input type="checkbox" required /> I have permission to process this
-        recording.
+        <input
+          type="checkbox"
+          required
+          disabled={!file || invalid}
+          checked={consented}
+          onChange={(e) => setConsented(e.currentTarget.checked)}
+        />{" "}
+        I have permission to process this recording.
       </label>
-      <button className="solid" disabled={!file || invalid}>
+      <button className="solid" disabled={!canSubmit}>
         Create recipe <ChevronRight />
       </button>
     </form>
@@ -285,15 +296,20 @@ function Recipe({ data }: { data: Result }) {
     recipe.uncertainties.length > 0;
   function seek(ms: number, auto = true) {
     const v = video.current!;
+    // A failed media element needs a fresh request before play() can succeed.
+    if (auto && v.error) v.load();
     v.currentTime = ms / 1000;
     tick(v.currentTime);
-    if (auto) v.parentElement?.scrollIntoView({ block: "nearest" });
-    if (auto)
-      v.play().catch((e) => {
-        if (e.name !== "AbortError")
-          warn("Playback unavailable. Check the video format.");
-      });
-    else v.pause();
+    if (!auto) return v.pause();
+    warn("");
+    v.parentElement?.scrollIntoView({ block: "nearest" });
+    v.play().catch((e) => {
+      if (e.name !== "AbortError" && !v.error)
+        warn("Playback could not start. Try again.");
+    });
+  }
+  function startPlayback() {
+    seek(duration > 0 && time >= duration ? 0 : time * 1000);
   }
   function select(n: number) {
     set(n);
@@ -335,16 +351,17 @@ function Recipe({ data }: { data: Result }) {
               onTimeUpdate={(e) => tick(e.currentTarget.currentTime)}
               onPlay={() => play(true)}
               onPause={() => play(false)}
-              onError={() => warn("This video could not be loaded.")}
+              onError={() => {
+                play(false);
+                warn("This video could not be loaded.");
+              }}
             />
             {demo && <div className="art" />}
             <button
               className="toggle"
               aria-label={playing ? "Pause video" : "Play video"}
               onClick={() =>
-                playing
-                  ? video.current?.pause()
-                  : seek(time >= duration ? 0 : time * 1000)
+                playing ? video.current?.pause() : startPlayback()
               }
             >
               {playing ? <Pause /> : <Play />}
@@ -382,7 +399,12 @@ function Recipe({ data }: { data: Result }) {
               </button>
             </div>
           </div>
-          {problem && <p role="alert">{problem}</p>}
+          {problem && (
+            <div>
+              <p role="alert">{problem}</p>
+              <button onClick={startPlayback}>Retry video</button>
+            </div>
+          )}
           {demo && (
             <small>
               Illustrated demo · The sample video has no sound or footage.

@@ -68,12 +68,27 @@ async (page) => {
     );
     await page.getByText("Source transcript excerpts").click();
     await text("0:04.2 · I added sugar");
+    const source = await page.locator("video").evaluate((v) => v.currentSrc);
+    const fixture = await page.request.get(source);
     await button("Upload video").click();
-    await page
-      .getByLabel("Cooking video")
-      .setInputFiles("output/playwright/sample.mp4");
-    await page.getByRole("checkbox").check();
-    await button("Create recipe").click();
+    const file = page.getByLabel("Cooking video");
+    const consent = page.getByRole("checkbox");
+    const create = button("Create recipe");
+    // Different recordings can have the same filename.
+    await file.setInputFiles({
+      name: "sample.mp4",
+      mimeType: "video/mp4",
+      buffer: await fixture.body(),
+    });
+    await consent.check();
+    check(await create.isEnabled(), "consent should enable upload");
+    await file.setInputFiles("output/playwright/sample.mp4");
+    check(
+      !(await consent.isChecked()) && (await create.isDisabled()),
+      "permission carried over to a replacement recording",
+    );
+    await consent.check();
+    await create.click();
     await page.getByText(/Cloud processing is off/).waitFor({ timeout: 10000 });
   }
   // Reopen a finished local fixture by ID. Neither loading nor refreshing should create a second job.
@@ -118,8 +133,15 @@ async (page) => {
       json: { id: savedId, mode: "upload", status: "ready", error: null },
     }),
   );
-  await page.route("**" + saved.status_url + "/recipe", (route) =>
-    route.fulfill({ json: savedResult }),
+  let recipeReads = 0;
+  await page.route("**" + saved.status_url + "/recipe", (route) => {
+    recipeReads++;
+    return route.fulfill({ json: savedResult });
+  });
+  const media = "**" + savedResult.media_url;
+  let mediaDown = true;
+  await page.route(media, (route) =>
+    mediaDown ? route.fulfill({ status: 503 }) : route.continue(),
   );
   await page.reload();
   await text("Uploaded video");
@@ -128,6 +150,36 @@ async (page) => {
       name: savedResult.recipe.steps[0].cue_description ?? "Before the action",
     })
     .evaluate((img) => img.decode());
+  await text("This video could not be loaded.");
+  // A second failure via Play must leave a usable retry control.
+  const retryResponse = page.waitForResponse(media);
+  await button("Play video").click();
+  check((await retryResponse).status() === 503, "play did not retry media");
+  await text("This video could not be loaded.");
+  await button("Guided cooking").click();
+  await button("Next step").click();
+  await text("Step 2 of 5");
+  const target = savedResult.recipe.steps[1];
+  const player = page.locator("video");
+  await player.evaluate((v) => {
+    v.onplaying = () => (v.dataset.start = String(v.currentTime));
+  });
+  mediaDown = false;
+  await button("Retry video").click();
+  await page.waitForFunction(() => {
+    const v = document.querySelector("video");
+    return !v.error && !v.paused && v.currentTime > Number(v.dataset.start);
+  });
+  await button("Pause video").click();
+  const startMs = await player.evaluate((v) => Number(v.dataset.start) * 1000);
+  check(
+    Math.abs(startMs - (target.speech_ms ?? target.action_ms)) < 100,
+    "media retry lost the selected step timestamp",
+  );
+  await text("Step 2 of 5");
+  check(await button("Exit guided mode").isVisible(), "lost guided mode");
+  check(await button("Retry video").isHidden(), "stale media error");
+  check(recipeReads === 1, "media retry reloaded the recipe");
   check(posts.length === 0, "saved upload queued an extra job");
   await page.unrouteAll();
   await button("Synthetic demo").click();
