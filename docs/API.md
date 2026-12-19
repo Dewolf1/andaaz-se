@@ -52,6 +52,28 @@ The AWS worker detects hard cuts locally with FFmpeg and supplies shot IDs with 
 
 Every recipe step returned over HTTP has a nullable `cue_image_url`. Render it directly as an image source when present and use `cue_description` as the alt text. Keep `cue_ms` for seeking in the original video. The relative URL uses the same `/api` development proxy as playback. The API serves only selected cues for that ready job, as JPEG with `Cache-Control: no-store`. Missing images return 404 and have a null URL in the recipe. Recreate older fixture jobs to generate their synthetic JPEGs. Saved evaluator predictions keep their existing schema.
 
+## Estimate one smoke run offline
+
+For #14, run this from the repository root with the locked environment installed. No recording, AWS profile or network access is needed.
+
+```sh
+uv run --locked --offline python -m backend.aws_smoke --estimate-only --aws-max-calls 2
+```
+
+The estimate covers one fresh run of up to 60 seconds. The default extraction limit allows one speech request and one vision batch. Evaluation adds one baseline request and, for up to three ambiguous cases, four model turns and two inspection requests per case. That gives **at most 21 planned model calls** (2 + 1 + 12 + 6). A clear clip can skip all 18 review calls. The live summary's `relook_model_calls` already includes `inspection_model_calls`. Add extraction, baseline and re-look once when reconciling usage.
+
+Optionally pass `--model-call-budget N` to compare the total against a proposed call limit. Exit 1 means the plan exceeds it. Exit 0 means the calculation completed within that limit or no limit was supplied (`model_call_budget_exceeded` is then null). Exit 2 indicates invalid arguments. The estimate ignores profile and routing settings. It cannot authorize a run, verify access or enforce a spending cap.
+
+### Private review before the live run
+
+Keep evidence and identifiers out of GitHub. Record each item as verified, blocked or unknown. A policy review and a successful service request are separate evidence.
+
+- [ ] Compare the approved profile's account and role with #1. Check that the private bucket and intended job prefix are correct, the bucket location matches the Transcribe region and retention is approved.
+- [ ] Check the selected Bedrock model or inference profile and every possible routing destination against the approved geography. Block the handoff if any destination is unknown or outside it.
+- [ ] Review access for the worker to write the source MP4 and read the transcript, Transcribe to read the source and write the result, and the role to start and poll transcription and invoke the model for extraction, baseline, review and inspection. Leave policy changes to the owner.
+- [ ] Price one Hindi transcription job, model input and output (including full video for the baseline), storage of the MP4 (up to 150 MiB) and transcript, and associated requests. Record model, regional rates, assumed tokens, object sizes, retention and any unknowns privately. Include any repeated attempts separately. Check both the total and out-of-pocket limits with #1.
+- [ ] Share only a redacted result or blocker on #14. After verification, send the profile name, region, model or inference profile, private bucket and prefix, and extraction and total call limits privately to #12. Wait for #1 to approve the recording, geography and spend before execution.
+
 ## Run the live AWS smoke test
 
 Use a consented MP4 excerpt of at most 60 seconds with an audible Hindi instruction and at least one visible cooking action. Supply the approved AWS settings from the worker setup above. Run it from the repository root:
@@ -63,7 +85,7 @@ uv run --locked python -m backend.aws_smoke private/smoke.mp4 \
   --aws-model "$APPROVED_MODEL_PROFILE" --aws-max-calls 2 --confirm-live-aws
 ```
 
-The confirmation applies to media consent, permitted processing geography and approved spend. This command always enables evaluation and uses the same worker as the API. Each invocation creates a fresh job under `private/aws-smoke/` and can incur new charges. Use the baseline and re-look call estimates above when setting the budget.
+The confirmation applies to media consent, permitted processing geography and approved spend. Live runs always enable evaluation and use the same worker as the API. Each live invocation creates a fresh job under `private/aws-smoke/` and can incur new charges. [Estimate usage and complete the private review](#estimate-one-smoke-run-offline) first.
 
 Exit status 0 means the worker produced timestamped speech, visual events, a recipe, a parseable raw baseline result and a re-look snapshot linked to its no-agent input. The summary reports hashes, counts and the private artifact location. A short clear clip can have zero re-look calls. Use `--require-inspection` with an ambiguous clip to verify at least one dense inspection model request. A failed run returns nonzero and leaves any captured evidence in the private run directory. This is a feasibility check. Human annotations and offline scoring establish accuracy separately.
 

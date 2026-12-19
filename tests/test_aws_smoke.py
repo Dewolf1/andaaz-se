@@ -5,13 +5,53 @@ import tempfile
 import unittest
 from contextlib import chdir, redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from backend.aws_adapter import AWSAdapter
 from backend.aws_smoke import main
 
 
 class SmokeCommandTests(unittest.TestCase):
+    def test_offline_estimate_needs_no_recording_or_aws(self):
+        factory = Mock()
+        with tempfile.TemporaryDirectory() as directory, chdir(directory), redirect_stdout(io.StringIO()) as output:
+            with patch("backend.aws_smoke.source_metadata") as metadata:
+                self.assertEqual(main(["--estimate-only"], adapter_factory=factory), 0)
+            metadata.assert_not_called()
+            factory.assert_not_called()
+            self.assertEqual(list(Path.cwd().iterdir()), [])
+        self.assertEqual(json.loads(output.getvalue()), {
+            "mode": "offline_estimate", "max_extraction_model_calls": 2, "baseline_model_calls": 1,
+            "max_relook_turns": 12, "max_inspection_model_calls": 6, "max_total_model_calls": 21,
+            "model_call_budget_exceeded": None, "transcription_jobs": 1, "max_source_seconds": 60,
+            "max_source_bytes": 150 * 1024 * 1024, "s3_objects": ["source.mp4", "transcribe.json"],
+        })
+
+    def test_estimate_compares_total_calls_and_keeps_configuration_private(self):
+        factory = Mock()
+        for extraction, budget, total, status in ((2, 21, 21, 0), (2, 20, 21, 1), (13, 31, 32, 1)):
+            args = ["--estimate-only", "--aws-max-calls", str(extraction), "--model-call-budget", str(budget),
+                    "--aws-profile", "private-profile", "--aws-bucket", "private-bucket"]
+            with self.subTest(args=args), redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(main(args, adapter_factory=factory), status)
+                self.assertNotIn("private-", output.getvalue())
+                estimate = json.loads(output.getvalue())
+                self.assertEqual(estimate["max_total_model_calls"], total)
+                self.assertIs(estimate["model_call_budget_exceeded"], status == 1)
+        factory.assert_not_called()
+
+    def test_rejects_mixed_modes_and_invalid_limits_before_processing(self):
+        factory = Mock()
+        for args in (["--estimate-only", "--confirm-live-aws", "clip.mp4"],
+                     ["--estimate-only", "clip.mp4"], ["--estimate-only", "--require-inspection"],
+                     ["--estimate-only", "--model-call-budget", "-1"], ["--estimate-only", "--aws-max-calls", "14"],
+                     ["--confirm", "clip.mp4"], ["--confirm-live-aws"],
+                     ["--confirm-live-aws", "clip.mp4", "--model-call-budget", "21"]):
+            with self.subTest(args=args), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as err:
+                main(args, adapter_factory=factory)
+            self.assertEqual(err.exception.code, 2)
+        factory.assert_not_called()
+
     def test_command_runs_real_worker_with_mocked_aws(self):
         with tempfile.TemporaryDirectory() as directory, chdir(directory):
             subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=48x48:r=10",
