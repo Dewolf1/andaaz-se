@@ -157,6 +157,15 @@ def count_delta(arms):
             for key in ("correct_links", "wrong_or_duplicate_links", "abstentions", "cue_windows_hit")}
 
 
+def sum_known(values):
+    total = 0
+    for value in values:
+        if value is None:
+            return None
+        total += value
+    return total
+
+
 def pool(args):
     reports = [read(path) for path in args.reports]
     settings = {(r["origin"], r["split"], r["settings_sha256"], r["pipeline_revision"]) for r in reports}
@@ -173,7 +182,9 @@ def pool(args):
         counts = Counter()
         for report in reports:
             counts.update(report["arms"][arm]["counts"])
-        arms[arm] = {"counts": dict(counts), "metrics": rates(counts)}
+        usage = [r["arms"][arm].get("usage") or {} for r in reports]
+        totals = {key: sum_known(row.get(key) for row in usage) for key in Usage.model_fields}
+        arms[arm] = {"counts": dict(counts), "metrics": rates(counts), "usage": totals}
         if reviewed == {True}:
             human = Counter()
             for report in reports:
@@ -185,9 +196,10 @@ def pool(args):
         outcomes = Counter()
         for report in reports:
             outcomes.update(report["relook_gain"]["outcomes"])
+        added = [r["relook_gain"]["added_usage"] for r in reports]
         pooled["relook_gain"] = {"count_delta": count_delta(arms), "outcomes": dict(outcomes),
-                                "added_model_calls": sum(r["relook_gain"]["added_usage"]["model_calls"] for r in reports),
-                                "added_elapsed_ms": sum(r["relook_gain"]["added_usage"]["elapsed_ms"] for r in reports)}
+                                 "added_model_calls": sum_known(row.get("model_calls") for row in added),
+                                 "added_elapsed_ms": sum_known(row.get("elapsed_ms") for row in added)}
     return pooled
 
 
