@@ -74,3 +74,18 @@ For the approved smoke result, use the [saved job link](../docs/API.md#reopen-an
 | Submit | Dewolf1 | One team entry, target by 20:00 IST on December 20; hard deadline midnight IST |
 
 The official event requires a short writeup, public repository and public or unlisted YouTube demonstration. Every feature claimed in the judged submission should be visible in the recording. [Event rules](https://www.wemakedevs.org/aws/winter/rules) · [Schedule](https://www.wemakedevs.org/aws/winter)
+
+## Deadline fallback if the live run remains blocked
+
+The event permits AWS open-source projects, including Strands Agents. If consent, account access or the approved spend is unavailable before the cutoff, the team can still show its implemented offline workflow and the actual Strands SDK tool loop with synthetic inputs. The result will be a partial, honestly described submission. Do not publish family material without clearance or imply that mocked Bedrock or Transcribe calls reached AWS.
+
+Use these specific rehearsal source assets:
+
+- Start the integrated app in synthetic mode, keeping the badge visible. Show a source seek, a pre-action cue, an uncertain match and guided mode.
+- Run `uv run --locked python -m unittest discover -s tests -p test_relook.py -v` to demonstrate that the actual Strands SDK tool loop inspects and abstains or resolves according to authored fixture evidence. Its model responses are scripted.
+- Open the comparison card generated from `evaluation/fixtures/clear/expected.json`. Keep the synthetic banner visible. Explain it as an evaluator regression exercise, including the intentionally invalid baseline result. Any measured cooking-video effectiveness remains unverified.
+- Show the merged AWS worker configuration and mock integration test only as implementation evidence. Name which calls are configured and which local test actually ran.
+
+Use this fallback only if the owner cannot clear the live run in time. Distinguish it visibly from the planned live recording and update the writeup's verification status to match the final video. Credit the used dependencies and media with [the credits record](../docs/CREDITS.md).
+
+The internal submission target remains 20:00 IST on December 20. Begin final capture and link verification early enough to leave time for upload and the submission form. The official deadline is midnight IST. [Event overview](https://www.wemakedevs.org/aws/winter)

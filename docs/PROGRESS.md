@@ -189,3 +189,7 @@ The ignored local runner launched Vite, Edge and a new isolated worker directory
 ## Issue 13 PR verification, 20 December 2026
 
 Reapplied the frontend changes from 9f38e48 on upstream 8cba328. Repeated the 19 December commands above with AWS disabled. All 24 backend tests passed in 12.311 seconds. TypeScript, Vite, diff checks and Edge desktop, mobile and simulated upload checks passed. Approved live verification remains pending.
+
+## 20 December · Deadline readiness and offline release finish
+
+Starting from main revision `5eb7b52`, reviewed all five open issues and recent verification comments. Issues #3 and #13 have completed offline work but their live recording acceptance remains outstanding; #1, #12 and #14 remain dependent on consent and approved AWS inputs. Posted deadline and dependency handoffs on each issue. Added the [credits record](CREDITS.md), original notice texts for bundled frontend dependencies and a clearly synthetic fallback rehearsal plan in [release notes](../evaluation/RELEASE.md). Ran `npm --prefix frontend run typecheck` and `npm --prefix frontend run build`, then verified that the built third-party notice matches the source file. Replayed the saved three-arm fixture using the documented comparison command, generated the HTML card, and verified equality with the committed expected JSON. Ran `uv run --locked --offline python -m unittest discover -s tests -v` with loopback enabled; all 24 tests passed. No actual cooking recording or paid service call was used.

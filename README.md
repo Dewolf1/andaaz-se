@@ -115,6 +115,10 @@ The [master plan](docs/MASTER_PLAN.md) and the early entries in the [decision re
 
 The [evaluation guide](evaluation/README.md) covers frozen input preparation, capture of both arms, offline scoring, human review and pooling across recordings. The test suite exercises all three arms with synthetic fixtures. The [saved replay instructions](evaluation/README.md#replay-a-saved-three-arm-fixture-without-media) reproduce the fixture comparison without AWS. Real performance results require independently labelled, consented recordings and live captures.
 
+## Credits
+
+See [credits and third-party notices](docs/CREDITS.md) for tools, media and bundled frontend licenses.
+
 ## Contributing
 
 Use the [contribution guide](agents/contribution.md) and the workstream assigned in GitHub Issues.
