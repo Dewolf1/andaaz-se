@@ -139,16 +139,24 @@ def main(argv=None, *, adapter_factory=configured_adapter):
             jobs.pool.shutdown()
         folder = jobs.root / job
         status = jobs.get(job)
+        result = {"status": "failed", "job_id": job, "artifacts": str(folder)}
         if status["status"] != "ready":
-            print(json.dumps({"status": "failed", "job_id": job, "error": status["error"],
-                              "artifacts": str(folder)}), file=sys.stderr)
+            result["error"] = status["error"]
+            aws_error = folder / "aws-error.json"
+            if status["error"] == "aws_service_error" and aws_error.is_file():
+                result["stage"] = read(aws_error)["stage"]
+            print(json.dumps(result), file=sys.stderr)
+            return 1
+        if not (folder / "baseline.json").is_file() and (folder / "baseline-error.json").is_file():
+            result.update(stage="baseline", error="baseline_aws_service_error")
+            print(json.dumps(result), file=sys.stderr)
             return 1
         summary = verify_run(folder, metadata)
-        result = {"status": "passed", "job_id": job, "artifacts": str(folder), **summary}
+        result.update(status="passed", **summary)
         inspections = summary["inspection_outcomes"]
         if args.require_inspection and not inspections["successful"]:
             error = "inspection_failed" if inspections["failed"] else "inspection_not_exercised"
-            result.update(status="failed", error=error)
+            result.update(status="failed", stage="inspection", error=error)
             print(json.dumps(result), file=sys.stderr)
             return 1
         print(json.dumps(result, indent=2))

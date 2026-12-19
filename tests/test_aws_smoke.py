@@ -73,7 +73,8 @@ class SmokeCommandTests(unittest.TestCase):
             def response(value):
                 return {"stopReason": "end_turn", "output": {"message": {"content": [{"text": json.dumps(value)}]}}}
 
-            failed = ClientError({"Error": {"Code": "InternalServerException"}}, "Converse")
+            failed = ClientError({"Error": {"Code": "InternalServerException"},
+                                  "ResponseMetadata": {"RequestId": "inspection-request"}}, "Converse")
             for start, end, reply, outcome, error in (
                 (2190, 2210, failed, "failed", "inspection_failed"),
                 (2190, 2210, response({"wrong-id": "milk"}), "failed", "inspection_failed"),
@@ -104,6 +105,13 @@ class SmokeCommandTests(unittest.TestCase):
                     self.assertEqual(summary["inspection_outcomes"][outcome], 1)
                     self.assertEqual(sum(summary["inspection_outcomes"].values()), 1)
                     self.assertEqual(summary["relook_outcomes"]["abstained"], 1)
+                    if reply is failed:
+                        self.assertEqual(summary["stage"], "inspection")
+                        self.assertNotIn("inspection-request", stderr.getvalue())
+                        self.assertEqual(read(Path(summary["artifacts"]) / "inspection/inspection-1-error.json"), {
+                            "stage": "inspection", "error": "aws_service_error",
+                            "aws_error_code": "InternalServerException", "aws_request_id": "inspection-request",
+                        })
 
     def test_command_runs_real_worker_with_mocked_aws(self):
         with tempfile.TemporaryDirectory() as directory, chdir(directory):
@@ -153,3 +161,38 @@ class SmokeCommandTests(unittest.TestCase):
                 self.assertEqual(main(["clip.mp4", "--confirm-live-aws", "--require-inspection"],
                                       adapter_factory=factory), 1)
             self.assertEqual(json.loads(error.getvalue())["error"], "inspection_not_exercised")
+
+            denied = ClientError({"Error": {"Code": "AccessDeniedException", "Message": "private AWS message"},
+                                  "ResponseMetadata": {"RequestId": "private-request-id"}}, "Converse")
+
+            def deny_baseline(**kwargs):
+                if "video" in kwargs["messages"][0]["content"][0]:
+                    raise denied
+                return converse(**kwargs)
+
+            model.converse.side_effect = deny_baseline
+            with redirect_stderr(io.StringIO()) as error:
+                self.assertEqual(main(["clip.mp4", "--confirm-live-aws"], adapter_factory=factory), 1)
+            summary = json.loads(error.getvalue())
+            self.assertEqual(summary["stage"], "baseline")
+            self.assertEqual(summary["error"], "baseline_aws_service_error")
+            self.assertNotIn("private-request-id", error.getvalue())
+            self.assertNotIn("AccessDeniedException", error.getvalue())
+            folder = Path(summary["artifacts"])
+            self.assertEqual(read(folder / "baseline-error.json"), {
+                "stage": "baseline", "error": "baseline_aws_service_error",
+                "aws_error_code": "AccessDeniedException", "aws_request_id": "private-request-id",
+            })
+            self.assertTrue((folder / "relook.json").is_file())
+
+            s3.put_object.side_effect = denied
+            with redirect_stderr(io.StringIO()) as error:
+                self.assertEqual(main(["clip.mp4", "--confirm-live-aws"], adapter_factory=factory), 1)
+            summary = json.loads(error.getvalue())
+            self.assertEqual(summary["stage"], "s3_upload")
+            self.assertEqual(summary["error"], "aws_service_error")
+            self.assertNotIn("private-request-id", error.getvalue())
+            self.assertEqual(read(Path(summary["artifacts"]) / "aws-error.json"), {
+                "stage": "s3_upload", "error": "aws_service_error",
+                "aws_error_code": "AccessDeniedException", "aws_request_id": "private-request-id",
+            })
