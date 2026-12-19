@@ -89,3 +89,9 @@ Use these specific rehearsal source assets:
 Use this fallback only if the owner cannot clear the live run in time. Distinguish it visibly from the planned live recording and update the writeup's verification status to match the final video. Credit the used dependencies and media with [the credits record](../docs/CREDITS.md).
 
 The internal submission target remains 20:00 IST on December 20. Begin final capture and link verification early enough to leave time for upload and the submission form. The official deadline is midnight IST. [Event overview](https://www.wemakedevs.org/aws/winter)
+
+## Synthetic rehearsal and current status
+
+[Play or download the 48-second captioned rehearsal](synthetic-rehearsal.mp4). It uses six still captures from the local player, fixture comparison card and offline test output. The player seek was verified at 0.5 s. The comparison card uses the separate clear-evidence scenario. The final frame identifies the mocked services and test results. The source is the generated silent fixture and the project illustration. [Credits](../docs/CREDITS.md)
+
+**Status copy for the writeup.** Andaaz Se links a recipe step to the cook's words, the visible action and a pre-action cue. We verified these controls on a generated local example. In one authored evaluator case, the intentionally truncated baseline recovered 0/4 links, the no-agent checkpoint recovered 3/4 and the scripted re-look recovered 4/4. Re-look still left an incorrect second carrot instruction. These are fixture results. Zero consented recordings have been scored in this release record. Actual AWS usage and cooking-video performance await the approved run. The public repository opened signed out. The final video link and excerpt permissions are pending.
