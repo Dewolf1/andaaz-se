@@ -9,11 +9,14 @@ from types import SimpleNamespace
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from backend.cues import PTS, batch_frames, cue_allowed, detect_cuts
+from backend.cues import CUE_LOOKBACK_MS, PTS, batch_frames, cue_allowed, detect_cuts
 from backend.no_agent import Speech, Visual, build_snapshot
 from backend.relook import INSPECTION_MARGIN_MS, run_relook
 from evaluation.arms import capture_baseline, capture_no_agent
 from evaluation.protocol import prepare, read
+
+VISION_BATCH_SIZE = 5
+EXTRACTION_REVISION = "aws-extraction-v2"
 
 
 class ProcessingError(Exception):
@@ -29,9 +32,18 @@ def save(path, data):
 def sample_frames(source, folder, step_seconds, *, window=None, ceiling=60):
     pattern = folder / "frame-%03d.jpg"
     span = f"between(t\\,{window[0] / 1000}\\,{window[1] / 1000})*" if window else ""
+    gap = step_seconds
+    lookback_seconds = CUE_LOOKBACK_MS / 1000
+    if window is None and step_seconds >= lookback_seconds:
+        # In each five-frame batch, take frame four shortly after frame three.
+        # Redistribute the remaining time over the other gaps, including the
+        # transition to the next batch. selected_n counts frames already kept.
+        near = lookback_seconds / 2
+        wide = (VISION_BATCH_SIZE * step_seconds - near) / (VISION_BATCH_SIZE - 1)
+        gap = f"if(eq(mod(selected_n\\,{VISION_BATCH_SIZE})\\,3)\\,{near}\\,{wide})"
     result = subprocess.run(
         ["ffmpeg", "-nostdin", "-hide_banner", "-i", str(source), "-map", "0:v:0",
-         "-vf", f"select={span}(isnan(prev_selected_t)+gte(t-prev_selected_t\\,{step_seconds})),scale=640:-2,showinfo",
+         "-vf", f"select={span}(isnan(prev_selected_t)+gte(t-prev_selected_t\\,{gap})),scale=640:-2,showinfo",
          "-fps_mode", "vfr", "-frames:v", str(ceiling), "-y", str(pattern)],
         capture_output=True, text=True, check=True, timeout=90,
     )
@@ -68,11 +80,18 @@ def transcript_segments(raw):
 
 class AWSAdapter:
     def __init__(self, s3, transcribe, bedrock, bucket, prefix, region, model, max_calls,
-                 *, poll_seconds=3, poll_limit=100, relook_model=None, baseline=False):
+                 *, poll_seconds=3, poll_limit=100, relook_model=None, baseline=False, profile_name=None):
         self.s3, self.transcribe, self.bedrock = s3, transcribe, bedrock
         self.bucket, self.prefix, self.region, self.model = bucket, prefix.strip("/"), region, model
         self.relook_model, self.baseline = relook_model, baseline
         self.max_calls, self.poll_seconds, self.poll_limit = max_calls, poll_seconds, poll_limit
+        self.profile_name = profile_name
+
+    def processing_config(self):
+        return {"pipeline_revision": EXTRACTION_REVISION,
+                "bucket": self.bucket, "prefix": self.prefix, "region": self.region,
+                "model": self.model, "max_calls": self.max_calls, "profile": self.profile_name,
+                "baseline": self.baseline, "relook": self.relook_model is not None}
 
     def transcribe_source(self, job, source_uri, output_key):
         name = f"andaaz-{job}"
@@ -104,9 +123,7 @@ class AWSAdapter:
         uri = f"s3://{self.bucket}/{key}"
         try:
             config_path = folder / "aws-config.json"
-            config = {"bucket": self.bucket, "prefix": self.prefix, "region": self.region,
-                      "model": self.model, "max_calls": self.max_calls,
-                      "baseline": self.baseline, "relook": self.relook_model is not None}
+            config = self.processing_config()
             if config_path.exists() and read(config_path) != config:
                 raise ProcessingError("aws_config_changed")
             if not config_path.exists():
@@ -123,7 +140,7 @@ class AWSAdapter:
 
     def extract(self, job, folder, source, key, uri, metadata, started):
         # Coarse sampling fits the approved per-job call ceiling, including one ASR extraction call.
-        max_frames = min(60, (self.max_calls - 1) * 5)
+        max_frames = min(60, (self.max_calls - 1) * VISION_BATCH_SIZE)
         interval = metadata["duration_ms"] / 1000 / max_frames + 0.05
         samples = sample_frames(source, folder, interval)[:max_frames]
         raw_path = folder / "transcribe.json"
@@ -173,8 +190,8 @@ class AWSAdapter:
             [{"text": json.dumps(transcript, ensure_ascii=False)}])]
         cuts = detect_cuts(source)
         frames, visual = [], []
-        for offset in range(0, len(samples), 5):
-            batch = samples[offset:offset + 5]
+        for offset in range(0, len(samples), VISION_BATCH_SIZE):
+            batch = samples[offset:offset + VISION_BATCH_SIZE]
             content = []
             indexed = batch_frames(batch, cuts)
             frames.extend(indexed.values())
@@ -204,7 +221,7 @@ class AWSAdapter:
                 }).model_dump())
         if not visual and not speech:
             raise ProcessingError("no_cooking_evidence")
-        events = {"protocol_sha256": pack["protocol_sha256"], "pipeline_revision": "aws-extraction-v1",
+        events = {"protocol_sha256": pack["protocol_sha256"], "pipeline_revision": EXTRACTION_REVISION,
                   "usage": {"elapsed_ms": round((time.monotonic() - started) * 1000), "model_calls": calls,
                             "input_tokens": input_tokens, "output_tokens": output_tokens},
                   "speech": speech, "visual": visual, "frames": frames}
@@ -284,7 +301,7 @@ class AWSAdapter:
         async def bounded(*args):
             try:
                 return await asyncio.to_thread(inspect, *args)
-            except (BotoCoreError, ClientError, OSError, subprocess.SubprocessError, ProcessingError) as error:
+            except (BotoCoreError, ClientError, OSError, subprocess.SubprocessError, ProcessingError, KeyError) as error:
                 raise ValueError("inspection unavailable") from error
 
         return bounded
@@ -323,5 +340,6 @@ def configured_adapter(args, *, required=False):
         adapter = AWSAdapter(*(session.client(service, config=limits)
                                for service in ("s3", "transcribe", "bedrock-runtime")),
                              args.aws_bucket, args.aws_prefix, args.aws_region, args.aws_model,
-                             args.aws_max_calls, relook_model=relook_model, baseline=args.aws_evaluate)
+                             args.aws_max_calls, relook_model=relook_model, baseline=args.aws_evaluate,
+                             profile_name=args.aws_profile)
     return adapter

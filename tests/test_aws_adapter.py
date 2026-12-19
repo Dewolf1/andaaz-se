@@ -7,11 +7,49 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from backend.aws_adapter import AWSAdapter
+from backend.cues import CUE_LOOKBACK_MS
 from backend.local_api import Handler, Jobs
+from evaluation.annotations import source_metadata
 from evaluation.protocol import read
 
 
 class AWSAdapterTests(unittest.TestCase):
+    def test_minute_clip_has_a_cue_pair_inside_one_vision_batch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            source = folder / "source.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=48x48:r=10",
+                            "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono", "-t", "60",
+                            "-c:v", "mpeg4", "-c:a", "aac", str(source)], check=True)
+            model = Mock()
+            adapter = AWSAdapter(Mock(), Mock(), model, "bucket", "private", "fixture", "model", 2)
+            adapter.transcribe_source = Mock(return_value={"results": {"items": [
+                {"type": "pronunciation", "start_time": "0", "end_time": "0.1",
+                 "alternatives": [{"content": "milk"}]},
+            ]}})
+
+            def response(rows):
+                return {"stopReason": "end_turn", "output": {"message": {"content": [{"text": json.dumps(rows)}]}}}
+
+            # Propose every preceding frame. Only a close, same-shot pair should survive.
+            model.converse.side_effect = [response([]), response([
+                {"id": str(i), "action": "add", "description": "Add milk", "ingredient": "milk",
+                 "interval": {"start_ms": 0, "end_ms": 0}, "frame_id": f"frame-{i:03}",
+                 "cue_frame_id": f"frame-{i-1:03}", "cue_description": "Before adding"}
+                for i in range(2, 6)
+            ])]
+            adapter.process("fixture", folder, source_metadata(source))
+            self.assertEqual(model.converse.call_count, 2)
+            events = read(folder / "events.json")
+            self.assertEqual(len(events["frames"]), 5)
+            recipe = read(folder / "upstream.json")["prediction"]
+            cues = [step for step in recipe["steps"] if step["cue_ms"] is not None]
+            self.assertEqual(len(cues), 1)
+            gap = cues[0]["action_ms"] - cues[0]["cue_ms"]
+            self.assertTrue(0 < gap <= CUE_LOOKBACK_MS)
+            files = Handler.cue_files(folder, "upload", recipe)
+            self.assertEqual(files, {cues[0]["cue_ms"]: folder / "frame-003.jpg"})
+
     def test_worker_runs_mocked_services_and_reuses_captures(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -88,9 +126,7 @@ class AWSAdapterTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            jobs = Jobs(root / "jobs")
-            jobs.pool.shutdown()
-            folder = jobs.root / "fixture-job"
+            folder = root / "fixture-job"
             run(folder)
             (folder / "fixture.mp4").rename(folder / "source.mp4")
             bedrock = Mock()
@@ -114,9 +150,9 @@ class AWSAdapterTests(unittest.TestCase):
                 ABSTAIN, END,
             ])
             s3, transcribe = Mock(), Mock()
-            jobs.adapter = AWSAdapter(s3, transcribe, bedrock, "fixture", "private", "fixture", "fixture",
-                                      2, relook_model=model, baseline=True)
-            jobs.process("fixture-job", "upload")
+            adapter = AWSAdapter(s3, transcribe, bedrock, "fixture", "private", "fixture", "fixture",
+                                 2, relook_model=model, baseline=True)
+            adapter.process("fixture-job", folder, {})
             pack, events = (read(folder / name) for name in ("pack.json", "events.json"))
             upstream, relook = (read(folder / name) for name in ("upstream.json", "relook.json"))
             self.assertEqual(read(folder / "baseline.json")["response"], baseline)
@@ -129,7 +165,7 @@ class AWSAdapterTests(unittest.TestCase):
             self.assertEqual([entry["frame_ids"] for entry in outcome["trace"][:2]],
                              [["dense-1"], ["dense-2"]])
             self.assertEqual(read_relook(pack, upstream, relook, events)[2]["abstained"], 1)
-            jobs.process("fixture-job", "upload")
+            adapter.process("fixture-job", folder, {})
             self.assertEqual(bedrock.converse.call_count, 3)
             s3.put_object.assert_not_called()
             transcribe.start_transcription_job.assert_not_called()

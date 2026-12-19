@@ -1,5 +1,6 @@
 import io
 import json
+import sqlite3
 import tempfile
 import threading
 import time
@@ -9,11 +10,59 @@ from contextlib import closing
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import Mock, patch
 
+from backend.aws_adapter import AWSAdapter
 from backend.local_api import Handler, Jobs, UploadConflict
 
 
 class LocalApiTests(unittest.TestCase):
+    def test_restart_requires_the_original_upload_configuration(self):
+        def adapter(profile="original", max_calls=2):
+            worker = AWSAdapter(Mock(), Mock(), Mock(), "bucket", "private", "fixture", "model",
+                                max_calls, profile_name=profile)
+            worker.process = Mock()
+            return worker
+
+        for before, after, allowed in (
+            (None, adapter(), False),
+            (adapter(), None, False),
+            (adapter(), adapter(profile="different"), False),
+            (adapter(), adapter(max_calls=3), False),
+            (adapter(), adapter(), True),
+        ):
+            with self.subTest(before=before, after=after), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                store = Jobs(root, before)
+                with patch.object(store.pool, "submit"):
+                    job = store.create("upload", io.BytesIO(b"clip"), 4, "same-key")
+                store.pool.shutdown()
+                with patch("backend.local_api.source_metadata", return_value={"duration_ms": 5000}):
+                    recovered = Jobs(root, after)
+                    recovered.pool.shutdown()
+                self.assertEqual(recovered.create("upload", io.BytesIO(b"clip"), 4, "same-key"), job)
+                self.assertEqual(recovered.get(job), {
+                    "id": job, "mode": "upload", "status": "ready" if allowed else "failed",
+                    "error": None if allowed else "aws_config_changed",
+                })
+                if after is not None:
+                    self.assertEqual(after.process.call_count, int(allowed))
+
+    def test_legacy_interrupted_upload_is_not_authorized_by_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with closing(sqlite3.connect(root / "jobs.sqlite")) as db, db:
+                db.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY, mode TEXT, status TEXT, error TEXT)")
+                db.execute("INSERT INTO jobs VALUES ('legacy', 'upload', 'processing', NULL)")
+                db.execute("INSERT INTO jobs VALUES ('saved', 'upload', 'ready', NULL)")
+            adapter = AWSAdapter(Mock(), Mock(), Mock(), "bucket", "private", "fixture", "model", 2)
+            with patch.object(adapter, "process") as process:
+                store = Jobs(root, adapter)
+                store.pool.shutdown()
+                process.assert_not_called()
+            self.assertEqual(store.get("legacy")["error"], "aws_config_changed")
+            self.assertEqual(store.get("saved")["status"], "ready")
+
     def test_fixture_worker_playback_and_upload_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:

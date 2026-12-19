@@ -1,5 +1,6 @@
 import io
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -7,8 +8,12 @@ from contextlib import chdir, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from botocore.exceptions import ClientError
+
 from backend.aws_adapter import AWSAdapter
 from backend.aws_smoke import main
+from evaluation.protocol import read
+from evaluation.run_alignment_fixture import run
 
 
 class SmokeCommandTests(unittest.TestCase):
@@ -52,6 +57,52 @@ class SmokeCommandTests(unittest.TestCase):
             self.assertEqual(err.exception.code, 2)
         factory.assert_not_called()
 
+    def test_required_inspection_checks_evidence_even_when_reviewer_abstains(self):
+        from test_relook import ABSTAIN, END, ScriptedModel
+
+        with tempfile.TemporaryDirectory() as directory, chdir(directory):
+            fixture = Path("fixture")
+            run(fixture)
+            baseline = read(fixture / "upstream.json")["prediction"]
+
+            def evaluate_fixture(job, folder, source, key, uri, metadata, started):
+                for name in ("transcript.json", "upstream.json", "pack.json", "events.json"):
+                    shutil.copyfile(fixture / name, folder / name)
+                adapter.evaluate(folder, source, read(folder / "pack.json"), read(folder / "events.json"))
+
+            def response(value):
+                return {"stopReason": "end_turn", "output": {"message": {"content": [{"text": json.dumps(value)}]}}}
+
+            failed = ClientError({"Error": {"Code": "InternalServerException"}}, "Converse")
+            for start, reply, outcome, error in (
+                (2190, failed, "failed", "inspection_failed"),
+                (2190, response({"wrong-id": "milk"}), "failed", "inspection_failed"),
+                (2390, None, "skipped", "inspection_not_exercised"),  # Already sampled at 2400 ms.
+                (2190, response({"dense-1": "carrot"}), "successful", None),
+            ):
+                with self.subTest(outcome=outcome, start=start):
+                    model = Mock()
+                    model.meta.region_name = "fixture"
+                    model.meta.config.retries = {"total_max_attempts": 1}
+                    model.converse.side_effect = [response(baseline), reply]
+                    reviewer = ScriptedModel([
+                        ("inspect_frames", {"start_ms": start, "end_ms": start + 20, "interval_ms": 500}),
+                        ABSTAIN, END,
+                    ])
+                    adapter = AWSAdapter(Mock(), Mock(), model, "bucket", "private", "fixture", "fixture",
+                                         2, relook_model=reviewer, baseline=True)
+                    with (patch.object(adapter, "extract", side_effect=evaluate_fixture),
+                          redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr):
+                        status = main(["fixture/fixture.mp4", "--confirm-live-aws", "--require-inspection"],
+                                      adapter_factory=Mock(return_value=adapter))
+                    self.assertEqual(status, 1 if error else 0)
+                    summary = json.loads((stderr if error else stdout).getvalue())
+                    self.assertEqual(summary.get("error"), error)
+                    self.assertEqual(summary["inspection_model_calls"], 0 if reply is None else 1)
+                    self.assertEqual(summary["inspection_outcomes"][outcome], 1)
+                    self.assertEqual(sum(summary["inspection_outcomes"].values()), 1)
+                    self.assertEqual(summary["relook_outcomes"]["abstained"], 1)
+
     def test_command_runs_real_worker_with_mocked_aws(self):
         with tempfile.TemporaryDirectory() as directory, chdir(directory):
             subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=48x48:r=10",
@@ -91,6 +142,7 @@ class SmokeCommandTests(unittest.TestCase):
             summary = json.loads(output.getvalue())
             self.assertEqual(summary["baseline_model_calls"], 1)
             self.assertEqual(summary["inspection_model_calls"], 0)
+            self.assertEqual(summary["inspection_outcomes"], {"successful": 0, "failed": 0, "skipped": 0})
             self.assertEqual(summary["extraction_model_calls"], 2)
             self.assertNotIn("milk", output.getvalue())
             self.assertTrue((Path(summary["artifacts"]) / "relook.json").is_file())

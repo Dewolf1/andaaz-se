@@ -75,3 +75,9 @@ Bind the re-look snapshot to the canonical pre-relook hash and unchanged extract
 ## Local job API contract
 
 Keep the first API loopback-only and use a development proxy for the frontend. Persist status in SQLite and store job artifacts under the private directory. Use one worker and restart interrupted jobs from the beginning. Put the synthetic fixture behind a separate endpoint so an uploaded recording cannot silently return fixture data.
+
+## Upload recovery and evidence checks
+
+Bind each upload to its processing settings in the same transaction that queues it. Missing or mismatched settings stop recovery before service calls. The fingerprint stays local. Existing job IDs remain stable on retry, and a fresh submission requires a new key.
+
+Keep the same vision budget and the two-second cue rule. For widely spaced samples, reserve a close pair within each batch and widen the other gaps. Version the extraction change so evaluations cannot silently pool the two sampling plans. Count attempted inspection requests for usage and use validated observations to determine inspection success.

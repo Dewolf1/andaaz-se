@@ -18,6 +18,8 @@ The service listens on `127.0.0.1:8765`. Run one process per data directory. The
 
 For upload retries, generate an `Idempotency-Key` per intended job (for example a UUID). Send the same key with the same MP4 bytes on every retry. The API returns the original job ID with 202, even after restart. Different bytes with the same key return 409 `idempotency_key_conflict`. Uploads without a key and fixture requests create separate jobs. Unknown job IDs return 404. Error responses use `{"error":"code"}`.
 
+The queue records offline mode or a fingerprint of the AWS settings when it accepts an upload. Recovery requires matching profile name, region, bucket, prefix, model, call limit, evaluation settings and extraction revision. Interrupted uploads with missing or changed settings fail with `aws_config_changed` before any service request. This includes pending uploads from older databases. Completed jobs remain readable. Confirm approval before making a fresh submission with a new key. A matching profile name alone cannot verify the current AWS account or role.
+
 Render the `fixture` mode as synthetic. Its blank MP4 carries the playback clock for authored timestamps. Recipe steps expose independently nullable `speech_ms`, `action_ms`, `cue_ms` and `cue_description`. Convert milliseconds to seconds when setting the player's `currentTime`. Match decisions are in `alignment`, including `uncertain_match`. The fixture worker writes the evaluator's `events.json`, `upstream.json`, `no-agent.json` and `report.json` into `private/local-api/{id}/fixture/`.
 
 
@@ -45,6 +47,8 @@ Add `--aws-evaluate` to the approved AWS launch command to capture all three arm
 The private job folder contains `baseline.json` (or `baseline-error.json` for a service failure), `no-agent.json`, `relook.json` and the original `events.json`. Actual inspected JPEGs and raw inspection observations are saved in `inspection/`. The recipe route serves the reviewed projection when available. Use the [evaluation guide](../evaluation/README.md) to score the saved captures. The evaluator includes the dense inspection requests in re-look call totals.
 
 ### Pre-action cues
+
+When the normal frame spacing reaches two seconds, the worker targets a one-second gap between the third and fourth frames in each five-frame batch. Other gaps widen to maintain coverage without adding calls. Actual timestamps depend on the video. This sampling plan is recorded as `aws-extraction-v2` to keep older results separate during pooling.
 
 The AWS worker detects hard cuts locally with FFmpeg and supplies shot IDs with the sampled frames. A model-proposed cue survives only if its frame is in the action's batch and shot, strictly earlier than the observed action, and no more than two seconds away. Frames with missing or ambiguous visual evidence can leave the cue null. Hard-cut detection and coarse sampling can miss transitions. Validate the selected state on real footage before presenting cue quality claims.
 
@@ -87,7 +91,9 @@ uv run --locked python -m backend.aws_smoke private/smoke.mp4 \
 
 The confirmation applies to media consent, permitted processing geography and approved spend. Live runs always enable evaluation and use the same worker as the API. Each live invocation creates a fresh job under `private/aws-smoke/` and can incur new charges. [Estimate usage and complete the private review](#estimate-one-smoke-run-offline) first.
 
-Exit status 0 means the worker produced timestamped speech, visual events, a recipe, a parseable raw baseline result and a re-look snapshot linked to its no-agent input. The summary reports hashes, counts and the private artifact location. A short clear clip can have zero re-look calls. Use `--require-inspection` with an ambiguous clip to verify at least one dense inspection model request. A failed run returns nonzero and leaves any captured evidence in the private run directory. This is a feasibility check. Human annotations and offline scoring establish accuracy separately.
+Exit status 0 means the worker produced timestamped speech, visual events, a recipe, a parseable raw baseline result and a re-look snapshot linked to its no-agent input. The summary reports hashes, counts and the private artifact location. A failed run returns nonzero and leaves any captured evidence in the private run directory. This is a feasibility check. Human annotations and offline scoring establish accuracy separately.
+
+`inspection_model_calls` counts attempted model requests. `inspection_outcomes` counts successful rounds with validated frames, failed rounds and skipped rounds with no eligible frames. All three counts are zero if no round ran. With `--require-inspection`, at least one round must succeed, even if the reviewer ultimately abstains. With no success, a failed round produces `inspection_failed`, while no rounds or only skipped rounds produce `inspection_not_exercised`.
 
 ### Reopen an existing smoke-test job in the UI
 
