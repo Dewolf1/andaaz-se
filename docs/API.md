@@ -93,6 +93,8 @@ The confirmation applies to media consent, permitted processing geography and ap
 
 Exit status 0 means the worker produced timestamped speech, visual events, a recipe, a parseable raw baseline result and a re-look snapshot linked to its no-agent input. The summary reports hashes, counts and the private artifact location. A failed run returns nonzero and leaves any captured evidence in the private run directory. This is a feasibility check. Human annotations and offline scoring establish accuracy separately.
 
+For upload, transcription, extraction, baseline and re-look AWS request failures, the smoke summary identifies the stage and a safe error code. Look in the private job's `baseline-error.json`, `aws-error.json`, or `inspection/inspection-N-error.json` for the AWS error code and request ID when provided. Share only the stage and safe error code in public updates.
+
 `inspection_model_calls` counts attempted model requests. `inspection_outcomes` counts successful rounds with validated frames, failed rounds and skipped rounds with no eligible frames. All three counts are zero if no round ran. With `--require-inspection`, at least one round must succeed, even if the reviewer ultimately abstains. With no success, a failed round produces `inspection_failed`, while no rounds or only skipped rounds produce `inspection_not_exercised`.
 
 ### Reopen an existing smoke-test job in the UI

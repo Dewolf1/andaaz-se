@@ -271,3 +271,7 @@ The local Edge runner executes the tracked [browser checks](../frontend/browser-
 ## Complete frame inspection responses
 
 On base `9b789c0`, added mocked smoke regressions for an empty answer and an answer that omits one of two requested frame IDs. Both originally exited successfully. Require every requested ID and preserve explicit null for an unidentifiable ingredient. Raw responses and attempted call counts are retained. With FFmpeg on PATH, `uv sync --locked --offline --python 3.12`, `uv run --locked --offline python -m unittest discover -s tests -v` (32 tests, 34.929 seconds), and `git diff --check` passed after the fix. Live verification remains in #12.
+
+## AWS smoke failure diagnostics
+
+From `0c6ada9`, reproduced a mocked Bedrock baseline denial that returned only `artifact_verification_failed` and lost the AWS request ID. The smoke runner now reports the baseline stage. It also reports service failures during upload, transcription, extraction and re-look, and records failed inspection requests. AWS codes and request IDs stay in private job artifacts. The regression exercises baseline, upload and inspection failures and checks the summary excludes those details. With FFmpeg on PATH, `uv sync --locked --offline --python 3.12`, `uv run --locked --offline python -m unittest discover -s tests -v` (32 passed in 37.262 seconds), and `git diff --check` passed. Live AWS verification remains in #12.
