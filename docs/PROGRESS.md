@@ -120,3 +120,72 @@ Starting from merged revision `8acac03`, updated the [demo and writeup draft](..
 ## 19 December · Reopen the measured recipe for the demo
 
 From merged revision `1006312`, added a local `?job=<id>` frontend entry point and runbook steps for opening a completed smoke job using its private data directory. This allows the demonstration to use the same artifacts as the evaluated run. Verified `npm --prefix frontend run typecheck`, `npm --prefix frontend run build` and the complete `frontend/browser-check.js` suite using local API, Vite, Playwright and Chrome. Browser discovery of a real synthetic fixture and a simulated saved upload passed, including refresh, source switching, cue decoding and rejection of invalid links; no POST was issued while reopening those jobs. Ran `uv run --locked --offline python -m unittest discover -s tests -v` with loopback enabled; 24 tests passed. The live measured job and final demo remain pending.
+
+## Issue 13 frontend verification, 18 December 2026
+
+Tested the working tree based on `b15639441e12d9fd762b2c85c1287e9f1682f53c` on Windows with Node 22.14, Python 3.12.10, FFmpeg and headless Edge. The existing recipe player and Vite proxy were retained.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Backend | PASS | 21 offline tests in 25.874 s, AWS services mocked |
+| TypeScript and production bundle | PASS | tsc and Vite completed |
+| Local API with synthetic media | PASS | Fixture POST, status polling, ready recipe, JPEG 200 and MP4 206. Raw generated MP4 upload reached the expected cloud-disabled failure at both widths. |
+| Independent seeks | PASS | Synthetic speech 100 ms, action 600 ms and paused cue 500 ms. Missing speech and missing action disabled their own controls. |
+| Simulated upload success | PASS | Intercepted 503 then retry with the same key, queued, processing, ready and playback using worker fixture media |
+| Cues and uncertainty | PASS | JPEG decoded, null and 404 image fallbacks retained seeking, unspecified and estimated amounts labeled, duplicate warnings collapsed |
+| Source change | PASS | Simulated upload step six to demo step one, guided mode cleared, demo image decoded and playback paused at zero |
+| Responsive layout | PASS | Fixture at 1366 x 850 and 375 x 850 without horizontal overflow. Simulated success ran at 375 px. |
+| Approved live recording | NOT RUN | No AWS calls or approved live evidence. Real extraction, speech accuracy and cue relevance remain unverified. |
+
+Commands from the repository root after dependency installation
+
+```powershell
+.venv/Scripts/python.exe -m unittest discover -s tests -v 2> frontend/output/tests.log
+npm.cmd --prefix frontend run typecheck
+npm.cmd --prefix frontend run build
+git diff --check
+Set-Location frontend
+ffmpeg -loglevel error -f lavfi -i color=size=320x180:duration=1 -f lavfi -i anullsrc -shortest output/playwright/sample.mp4
+node output/check.mjs
+```
+
+The local-only Playwright runner started Vite and the worker with `--data private/issue13b` and no AWS options, then ran [browser-check.js](../frontend/browser-check.js). For a fresh checkout use the [browser instructions](../frontend/README.md). Local screenshots are in `frontend/output/playwright/1366.png` and `375.png`. An initial assertion incorrectly assumed the sugar step lacked an action. Its action is at 3800 ms, so the missing-action case now uses an explicit simulated null.
+
+Next, verify an approved recording against independent annotations once geography, consent, spend and AWS access are explicitly authorized.
+
+## Issue 13 verification report, 19 December 2026
+
+Tested the local working tree on issue/13-recipe-experience at b15639441e12d9fd762b2c85c1287e9f1682f53c. Integrated the saved-job frontend behavior and checks from origin/main (8cba328) without rebasing the dirty checkout. Backend results cover this branch only.
+
+| Local or synthetic check | Result | Observed evidence |
+| --- | --- | --- |
+| Offline backend | PASS | 21 tests in 22.529 seconds, including mocked cloud adapters |
+| TypeScript and production build | PASS | tsc and Vite succeeded |
+| Local API and generated media | PASS | Fixture creation 202, polling and recipe 200, JPEG 200 and MP4 range 206. Raw generated MP4 uploads reached the expected cloud-disabled failure at both widths. |
+| Saved jobs | PASS | Reopening and refreshing a local fixture issued no POST. Intercepted saved upload opened correctly. Invalid ID rejected without submission. |
+| Simulated upload and recovery | PASS | 503 retry reused the same upload key. Queued and processing states appeared. A recipe 409 retried via status and loaded the ready recipe. |
+| Independent seeks | PASS | Speech 100 ms, action 600 ms, cue 500 ms. Missing speech and action disabled their respective controls. |
+| Cues and amounts | PASS | Synthetic blank JPEG decoded. Separate 404 and null images retained paused cue seeking. Unspecified amounts, deduplicated warnings and a simulated estimate with its reference appeared. |
+| Source switch | PASS | Guided step six to demo step one restored the demo cue, exited guided mode and paused at zero. |
+| Layout | PASS | No horizontal overflow for the fixture and simulated upload at 1366 x 850 and 375 x 850 in headless Edge. |
+
+**Approved live verification — NOT RUN.** No approved recording was processed or evaluated. No AWS calls were made. Successful upload extraction was simulated. Actual audio/action alignment, visual cue relevance and quantity accuracy remain open. Next, compare an authorized saved job with independent annotations.
+
+Commands from the project root in PowerShell
+
+~~~powershell
+$env:AWS_EC2_METADATA_DISABLED='true'
+.venv/Scripts/python.exe -m unittest discover -s tests -v
+npm.cmd --prefix frontend run typecheck
+npm.cmd --prefix frontend run build
+Set-Location frontend
+node output/verify13.mjs
+Set-Location ..
+git diff --check
+~~~
+
+The ignored local runner launched Vite, Edge and a new isolated worker directory with no AWS options. It reused the generated sample from the previous run. See [browser-check.js](../frontend/browser-check.js) and the [fresh checkout instructions](../frontend/README.md). Local screenshots are frontend/output/playwright/1366.png and 375.png. The first browser run intercepted the valid first cue while testing a 404. Targeting only the second cue fixed the test and the full rerun passed.
+
+## Issue 13 PR verification, 20 December 2026
+
+Reapplied the frontend changes from 9f38e48 on upstream 8cba328. Repeated the 19 December commands above with AWS disabled. All 24 backend tests passed in 12.311 seconds. TypeScript, Vite, diff checks and Edge desktop, mobile and simulated upload checks passed. Approved live verification remains pending.

@@ -22,7 +22,14 @@ import {
   VolumeX,
   Maximize,
 } from "lucide-react";
-import { run, savedJob, type Result, type RequestJob } from "./api";
+import {
+  run,
+  savedJob,
+  TerminalError,
+  type Step,
+  type Result,
+  type RequestJob,
+} from "./api";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/fraunces";
 import "./style.css";
@@ -31,7 +38,7 @@ function App() {
   const [result, setResult] = useState<Result>();
   const [upload, setUpload] = useState(false);
   const [status, setStatus] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<Error>();
   const current = useRef<AbortController | null>(null);
   const last = useRef<RequestJob>({});
   const demo = useRef<Result | null>(null);
@@ -41,7 +48,7 @@ function App() {
     last.current = job;
     setResult(undefined);
     setUpload(false);
-    setError("");
+    setError(undefined);
     setStatus(
       job.url
         ? "Checking status"
@@ -50,13 +57,15 @@ function App() {
           : "Opening synthetic demo",
     );
     try {
-      const data = await run(job, controller.signal, setStatus);
+      const data = await run(job, controller.signal, (message) => {
+        if (!controller.signal.aborted) setStatus(message);
+      });
       if (controller.signal.aborted) return;
       if (data.mode === "fixture") demo.current = data;
       setResult(data);
     } catch (e) {
       if (!controller.signal.aborted)
-        setError(e instanceof Error ? e.message : "Connection failed");
+        setError(e instanceof Error ? e : new Error("Connection failed"));
     }
   }
   function clearSavedLink() {
@@ -71,7 +80,9 @@ function App() {
       start(savedJob(window.location.search) ?? {});
     } catch (e) {
       clearSavedLink();
-      setError(e instanceof Error ? e.message : "Invalid saved job link.");
+      setError(
+        new TerminalError("Invalid saved job link. Open a local job ID."),
+      );
     }
     return () => current.current?.abort();
   }, []);
@@ -79,7 +90,7 @@ function App() {
     clearSavedLink();
     current.current?.abort();
     setUpload(false);
-    setError("");
+    setError(undefined);
     last.current = {};
     if (demo.current) setResult({ ...demo.current });
     else start({});
@@ -103,6 +114,8 @@ function App() {
               onClick={() => {
                 clearSavedLink();
                 current.current?.abort();
+                setResult(undefined);
+                last.current = {};
                 setUpload(true);
               }}
             >
@@ -123,8 +136,18 @@ function App() {
               <>
                 <TriangleAlert />
                 <h1>Recipe unavailable</h1>
-                <p>{error}</p>
-                <button onClick={() => start(last.current)}>Retry</button>
+                <p>{error.message}</p>
+                {error instanceof TerminalError ? (
+                  last.current.file ? (
+                    <button onClick={() => setUpload(true)}>
+                      Choose another video
+                    </button>
+                  ) : (
+                    <button onClick={back}>Restart demo</button>
+                  )
+                ) : (
+                  <button onClick={() => start(last.current)}>Retry</button>
+                )}
                 {last.current.file && (
                   <button onClick={back}>Synthetic demo</button>
                 )}
@@ -195,6 +218,28 @@ const stamp = (ms: number) =>
   String(ms % 1000)
     .padStart(3, "0")
     .replace(/0{1,2}$/, "");
+function quantity(ingredient?: Result["recipe"]["ingredients"][number]) {
+  return !ingredient || ingredient.quantity_status === "unspecified"
+    ? "Quantity unspecified"
+    : ingredient.quantity_status === "relative_estimate"
+      ? "Estimated · " +
+        ([ingredient.quantity_text, ingredient.relative_reference]
+          .filter(Boolean)
+          .join(" · ") || "Unresolved")
+      : (ingredient.quantity_text ?? "Quantity unresolved");
+}
+function CueImage({ step }: { step: Step }) {
+  const [failed, setFailed] = useState(false);
+  return step.cue_image_url && !failed ? (
+    <img
+      src={step.cue_image_url}
+      alt={step.cue_description ?? "Before the action"}
+      onError={() => setFailed(true)}
+    />
+  ) : (
+    <Lightbulb />
+  );
+}
 function Recipe({ data }: { data: Result }) {
   const { recipe, alignment } = data;
   const { steps, ingredients } = recipe;
@@ -208,6 +253,10 @@ function Recipe({ data }: { data: Result }) {
     [muted, mute] = useState(false),
     [problem, warn] = useState("");
   const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const player = video.current;
+    return () => player?.pause();
+  }, []);
   const step = steps[index];
   const ingredient = ingredients.find((i) =>
     step.action_ms != null
@@ -219,8 +268,17 @@ function Recipe({ data }: { data: Result }) {
     (step.action_ms === null && step.speech_ms !== null
       ? step.instruction
       : null);
+  const uncertainMatch = alignment.some(
+    (a) => a.match_type === "uncertain_match",
+  );
+  const quantityWarnings = new Set(
+    ingredients
+      .filter((i) => i.quantity_status !== "stated" || !i.quantity_text)
+      .map((i) => i.name + " · " + quantity(i)),
+  );
   const review =
-    alignment.some((a) => a.match_type === "uncertain_match") ||
+    uncertainMatch ||
+    quantityWarnings.size > 0 ||
     recipe.uncertainties.length > 0;
   function seek(ms: number, auto = true) {
     const v = video.current!;
@@ -348,16 +406,7 @@ function Recipe({ data }: { data: Result }) {
                       ? "Needs review · No linked speech"
                       : "Transcript excerpt unavailable"}
                 </p>
-                <p className="amount">
-                  {!ingredient || ingredient.quantity_status === "unspecified"
-                    ? "Quantity unspecified"
-                    : ingredient.quantity_status === "relative_estimate"
-                      ? "Estimated · " +
-                        (ingredient.relative_reference ??
-                          ingredient.quantity_text ??
-                          "Unresolved")
-                      : (ingredient.quantity_text ?? "Quantity unresolved")}
-                </p>
+                <p className="amount">{quantity(ingredient)}</p>
               </>
             )}
           </div>
@@ -381,18 +430,20 @@ function Recipe({ data }: { data: Result }) {
                   </button>
                 ))}
               </div>
-              {step.cue_ms != null ? (
+              {step.cue_ms != null || step.cue_image_url ? (
                 <button
                   className="cue"
-                  onClick={() => seek(step.cue_ms!, false)}
+                  disabled={step.cue_ms == null}
+                  onClick={() =>
+                    step.cue_ms != null && seek(step.cue_ms, false)
+                  }
                 >
-                  {!demo && step.cue_image_url ? (
-                    <img src={step.cue_image_url} alt="Before the action" />
-                  ) : (
-                    <Lightbulb />
-                  )}
+                  <CueImage key={index} step={step} />
                   <span>
-                    <b>Before the action · {stamp(step.cue_ms)}</b>
+                    <b>
+                      Before the action{" "}
+                      {step.cue_ms != null && "· " + stamp(step.cue_ms)}
+                    </b>
                     {step.cue_description}
                   </span>
                   <ChevronRight />
@@ -491,8 +542,13 @@ function Recipe({ data }: { data: Result }) {
       </details>
       {review && (
         <aside id="review">
-          <strong>Needs review</strong> · Some words could not be matched
-          confidently to an action. Check the source before cooking.
+          <strong>Needs review</strong> ·{" "}
+          {uncertainMatch &&
+            "Some words could not be matched confidently to an action. "}
+          Check the source before cooking.
+          {Array.from(quantityWarnings, (warning) => (
+            <div key={warning}>{warning}</div>
+          ))}
           {recipe.uncertainties.map((u, i) => (
             <div key={i}>{u}</div>
           ))}
