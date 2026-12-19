@@ -74,19 +74,21 @@ class SmokeCommandTests(unittest.TestCase):
                 return {"stopReason": "end_turn", "output": {"message": {"content": [{"text": json.dumps(value)}]}}}
 
             failed = ClientError({"Error": {"Code": "InternalServerException"}}, "Converse")
-            for start, reply, outcome, error in (
-                (2190, failed, "failed", "inspection_failed"),
-                (2190, response({"wrong-id": "milk"}), "failed", "inspection_failed"),
-                (2390, None, "skipped", "inspection_not_exercised"),  # Already sampled at 2400 ms.
-                (2190, response({"dense-1": "carrot"}), "successful", None),
+            for start, end, reply, outcome, error in (
+                (2190, 2210, failed, "failed", "inspection_failed"),
+                (2190, 2210, response({"wrong-id": "milk"}), "failed", "inspection_failed"),
+                (2190, 2210, response({}), "failed", "inspection_failed"),
+                (2190, 2710, response({"dense-1": "carrot"}), "failed", "inspection_failed"),
+                (2390, 2410, None, "skipped", "inspection_not_exercised"),  # Already sampled at 2400 ms.
+                (2190, 2710, response({"dense-1": "carrot", "dense-2": None}), "successful", None),
             ):
-                with self.subTest(outcome=outcome, start=start):
+                with self.subTest(outcome=outcome, start=start, end=end, reply=reply):
                     model = Mock()
                     model.meta.region_name = "fixture"
                     model.meta.config.retries = {"total_max_attempts": 1}
                     model.converse.side_effect = [response(baseline), reply]
                     reviewer = ScriptedModel([
-                        ("inspect_frames", {"start_ms": start, "end_ms": start + 20, "interval_ms": 500}),
+                        ("inspect_frames", {"start_ms": start, "end_ms": end, "interval_ms": 500}),
                         ABSTAIN, END,
                     ])
                     adapter = AWSAdapter(Mock(), Mock(), model, "bucket", "private", "fixture", "fixture",

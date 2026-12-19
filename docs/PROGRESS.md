@@ -267,3 +267,7 @@ node output/verify13.mjs
 ```
 
 The local Edge runner executes the tracked [browser checks](../frontend/browser-check.js) with cloud processing disabled. The [frontend README](../frontend/README.md#browser-checks) describes how to run them from a clean checkout.
+
+## Complete frame inspection responses
+
+On base `9b789c0`, added mocked smoke regressions for an empty answer and an answer that omits one of two requested frame IDs. Both originally exited successfully. Require every requested ID and preserve explicit null for an unidentifiable ingredient. Raw responses and attempted call counts are retained. With FFmpeg on PATH, `uv sync --locked --offline --python 3.12`, `uv run --locked --offline python -m unittest discover -s tests -v` (32 tests, 34.929 seconds), and `git diff --check` passed after the fix. Live verification remains in #12.
