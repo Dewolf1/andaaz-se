@@ -92,7 +92,7 @@ function App() {
     setUpload(false);
     setError(undefined);
     last.current = {};
-    if (demo.current) setResult(demo.current);
+    if (demo.current) setResult({ ...demo.current });
     else start({});
   }
   return (

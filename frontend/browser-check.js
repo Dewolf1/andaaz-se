@@ -92,6 +92,20 @@ async (page) => {
   await page.reload();
   await text("Step 1 of 5");
   check(posts.length === 0, "saved recipe queued an extra job");
+  // A cached saved fixture must leave resume mode even when the recipe object is already on screen.
+  await button("Synthetic demo").click();
+  await button("Upload video").waitFor({ timeout: 3000 });
+  check(
+    !new URL(page.url()).searchParams.has("job"),
+    "saved fixture link retained",
+  );
+  check(
+    posts.length === 0,
+    "returning to a cached fixture created another job",
+  );
+  await page.goto("http://127.0.0.1:5173/?job=" + savedId);
+  await text("Step 1 of 5");
+
   // Exercise the saved-upload mode using an intercepted result of the same synthetic job.
   const savedResult = await (
     await page.request.get(
