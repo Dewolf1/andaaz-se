@@ -17,6 +17,7 @@ async (page) => {
           v.readyState >= 1 ||
           new Promise((resolve) => (v.onloadedmetadata = () => resolve(true))),
       );
+    await page.locator(".cue img").evaluate((img) => img.decode());
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({
       path: "output/playwright/" + width + ".png",
@@ -57,6 +58,14 @@ async (page) => {
     await button("Exit guided mode").click();
     await button("5 Add sugar").click();
     await text("No pre-action cue available");
+    await text("Quantity unspecified");
+    check(
+      (await page
+        .locator("#review")
+        .getByText("milk · Quantity unspecified", { exact: true })
+        .count()) === 1,
+      "quantity warnings",
+    );
     await page.getByText("Source transcript excerpts").click();
     await text("0:04.2 · I added sugar");
     await button("Upload video").click();
@@ -91,7 +100,9 @@ async (page) => {
   ).json();
   savedResult.mode = "upload";
   await page.route("**" + saved.status_url, (route) =>
-    route.fulfill({ json: { mode: "upload", status: "ready", error: null } }),
+    route.fulfill({
+      json: { id: savedId, mode: "upload", status: "ready", error: null },
+    }),
   );
   await page.route("**" + saved.status_url + "/recipe", (route) =>
     route.fulfill({ json: savedResult }),
@@ -99,7 +110,9 @@ async (page) => {
   await page.reload();
   await text("Uploaded video");
   await page
-    .getByRole("img", { name: "Before the action" })
+    .getByRole("img", {
+      name: savedResult.recipe.steps[0].cue_description ?? "Before the action",
+    })
     .evaluate((img) => img.decode());
   check(posts.length === 0, "saved upload queued an extra job");
   await page.unrouteAll();
@@ -130,18 +143,59 @@ async (page) => {
   }
   const result = await (await page.request.get(url + "/recipe")).json();
   result.mode = "upload";
-  result.recipe.steps.push({ ...result.recipe.steps[0] });
-  await page.route("**/api/jobs", (route) =>
-    route.fulfill({ status: 202, json: { status_url: "/api/jobs/mock" } }),
+  const [first, second, third] = result.recipe.steps;
+  Object.assign(result.recipe.ingredients[0], {
+    speech_ms: first.speech_ms,
+    visual_ms: first.action_ms,
+    quantity_status: "relative_estimate",
+    quantity_text: "half",
+    relative_reference: "the bowl",
+  });
+  check(
+    second.cue_image_url && second.cue_image_url !== first.cue_image_url,
+    "distinct fixture cues",
   );
+  Object.assign(third, { action_ms: null, cue_ms: 500, cue_image_url: null });
+  await page.route("**" + second.cue_image_url, (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  result.recipe.steps.push({ ...result.recipe.steps[0] });
+  let key;
+  await page.route("**/api/jobs", (route) => {
+    const headers = route.request().headers();
+    const next = headers["idempotency-key"];
+    if (!key) {
+      key = next;
+      return route.fulfill({
+        status: 503,
+        json: { error: "temporary_failure" },
+      });
+    }
+    check(
+      next === key && headers["content-type"] === "video/mp4",
+      "upload retry",
+    );
+    return route.fulfill({
+      status: 202,
+      json: demo,
+    });
+  });
   let count = 0;
-  await page.route("**/api/jobs/mock", (route) =>
+  await page.route("**" + demo.status_url, (route) =>
     route.fulfill({
-      json: { status: ["queued", "processing", "ready"][count++] },
+      json: {
+        id: demo.id,
+        mode: "upload",
+        error: null,
+        status: ["queued", "processing"][count++] ?? "ready",
+      },
     }),
   );
-  await page.route("**/api/jobs/mock/recipe", (route) =>
-    route.fulfill({ json: result }),
+  let reads = 0;
+  await page.route("**" + demo.status_url + "/recipe", (route) =>
+    ++reads === 1
+      ? route.fulfill({ status: 409, json: { error: "recipe_unavailable" } })
+      : route.fulfill({ json: result }),
   );
   await button("Upload video").click();
   await page
@@ -149,12 +203,28 @@ async (page) => {
     .setInputFiles("output/playwright/sample.mp4");
   await page.getByRole("checkbox").check();
   await button("Create recipe").click();
+  await button("Retry").waitFor();
+  check(Boolean(key), "idempotency key");
+  await button("Retry").click();
   await text("Queued for processing…");
   await text("Processing video…");
+  await text("The recipe is unavailable. Check the job again.");
+  await button("Retry").click();
   await text("Uploaded video");
+  check(count === 4 && reads === 2, "retry status and recipe");
+  for (const width of [1366, 375]) {
+    await page.setViewportSize({ width, height: 850 });
+    check(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      "upload overflow",
+    );
+  }
   await page
-    .getByRole("img", { name: "Before the action" })
+    .getByRole("img", { name: first.cue_description ?? "Before the action" })
     .evaluate((img) => img.decode());
+  await text("Estimated · half · the bowl");
   await button("Hear the cook").click();
   check(
     await page.locator("video").evaluate((v) => !v.paused),
@@ -163,13 +233,34 @@ async (page) => {
   await button("Guided cooking").click();
   for (let step = 1; step < 6; step++) {
     await button("Next step").click();
+    if (step === 2)
+      check(await button("See the action").isDisabled(), "missing action");
+    if (step === 1 || step === 2) {
+      await page.locator(".cue svg.lucide-lightbulb").waitFor();
+      await page.locator(".cue").click();
+      check(
+        await page
+          .locator("video")
+          .evaluate(
+            (v, ms) => v.paused && Math.abs(v.currentTime * 1000 - ms) < 1,
+            step === 1 ? second.cue_ms : third.cue_ms,
+          ),
+        "cue fallback",
+      );
+    }
   }
   await text("Step 6 of 6");
   await button("Synthetic demo").click();
   await text("Step 1 of 5");
   await button("Guided cooking").waitFor();
+  await page.locator(".cue img").evaluate((img) => img.decode());
+  check(
+    await page
+      .locator("video")
+      .evaluate((v) => v.paused && v.currentTime === 0),
+    "reset playback",
+  );
   check(await button("Previous step").isDisabled(), "reset selected step");
   await page.unrouteAll();
-  await page.goto("http://127.0.0.1:5173");
   return "Desktop, mobile and simulated upload passed";
 };

@@ -43,9 +43,13 @@ export function savedJob(search: string): RequestJob | null {
   }
   return { url: "/api/jobs/" + id, resume: true };
 }
+export class TerminalError extends Error {}
 const errors: Record<string, string> = {
   aws_processing_unavailable:
     "Cloud processing is off. The worker cannot extract a recipe from this upload.",
+  duration_limit: "Choose a video no longer than five minutes.",
+  recipe_unavailable: "The recipe is unavailable. Check the job again.",
+  idempotency_key_conflict: "Choose the video again to start a new upload.",
   invalid_media: "Choose a playable MP4 up to five minutes long.",
   upload_size_limit: "Choose an MP4 up to 150 MiB.",
   expected_mp4: "Choose an MP4 video.",
@@ -61,12 +65,18 @@ async function request<T>(
     signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]),
   });
   const data = await response.json().catch(() => null);
-  if (!response.ok || !data)
-    throw new Error(
+  if (!response.ok || !data) {
+    const Failure =
+      [400, 404, 413, 415].includes(response.status) ||
+      data?.error === "idempotency_key_conflict"
+        ? TerminalError
+        : Error;
+    throw new Failure(
       errors[data?.error] ??
         data?.error ??
         "Check that the local worker is running.",
     );
+  }
   return data;
 }
 export async function run(
@@ -76,7 +86,7 @@ export async function run(
 ) {
   const { file, key } = job;
   if (!job.url) {
-    const created = await request<{ status_url: string }>(
+    const created = await request<{ id: string; status_url: string }>(
       file ? "/api/jobs" : "/api/fixtures",
       signal,
       {
@@ -87,32 +97,64 @@ export async function run(
           : undefined,
       },
     );
+    if (
+      !/^[0-9a-f]{32}$/.test(created.id) ||
+      created.status_url !== "/api/jobs/" + created.id
+    )
+      throw new Error("The worker returned an invalid job URL.");
     job.url = created.status_url;
   }
+  const url: string = job.url;
   while (!signal.aborted) {
     const state = await request<{
+      id: string;
+      mode: Result["mode"];
       status: string;
-      error: string;
-      mode?: string;
-    }>(job.url, signal);
+      error: string | null;
+    }>(url, signal);
+    if (
+      url !== "/api/jobs/" + state.id ||
+      !["upload", "fixture"].includes(state.mode) ||
+      (!job.resume && state.mode !== (file ? "upload" : "fixture"))
+    )
+      throw new Error("Unexpected job source.");
     if (state.status === "failed")
-      throw new Error(
-        errors[state.error] ?? state.error ?? "Processing failed.",
+      throw new TerminalError(
+        (state.error && errors[state.error]) ||
+          "Processing failed. " + (state.error ?? ""),
       );
     if (state.status === "ready") {
-      const data = await request<Result>(job.url + "/recipe", signal);
-      const expectedMode = job.resume
-        ? state.mode
-        : file
-          ? "upload"
-          : "fixture";
-      if (
-        !["upload", "fixture"].includes(expectedMode ?? "") ||
-        data.mode !== expectedMode
-      )
+      const data = await request<Result>(url + "/recipe", signal);
+      if (data.mode !== state.mode)
         throw new Error("Unexpected recipe source.");
+      if (
+        data.media_url !== url + "/media" ||
+        typeof data.recipe?.title !== "string" ||
+        !Array.isArray(data.recipe?.steps) ||
+        !Array.isArray(data.recipe.ingredients) ||
+        !Array.isArray(data.recipe.uncertainties) ||
+        !Array.isArray(data.alignment)
+      )
+        throw new Error("The worker returned an incomplete recipe.");
       if (!data.recipe.steps.length)
-        throw new Error("No cooking steps were found.");
+        throw new TerminalError("No cooking steps were found.");
+      const validTime = (ms: Time) =>
+        ms === null || (Number.isSafeInteger(ms) && ms >= 0);
+      for (const step of data.recipe.steps) {
+        if (
+          typeof step?.instruction !== "string" ||
+          ![step.speech_ms, step.action_ms, step.cue_ms].every(validTime)
+        )
+          throw new Error("Invalid recipe step.");
+        if (
+          step.cue_image_url &&
+          (!step.cue_image_url.startsWith(url + "/cues/") ||
+            !/^[0-9]{1,9}\.jpg$/.test(
+              step.cue_image_url.slice((url + "/cues/").length),
+            ))
+        )
+          step.cue_image_url = null;
+      }
       return data;
     }
     if (!["queued", "processing"].includes(state.status))
