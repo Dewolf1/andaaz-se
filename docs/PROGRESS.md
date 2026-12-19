@@ -242,3 +242,28 @@ node output/verify13.mjs
 ```
 
 The ignored Windows runner invokes [browser-check.js](../frontend/browser-check.js) against Vite and a local worker with AWS disabled. See the [frontend instructions](../frontend/README.md) for a fresh checkout. Next, verify identity and permissions privately under #14 and check real cue relevance only after #1 approval.
+
+## Issue #13, upload consent and playback recovery, 20 December 2026
+
+Tested revision `2e4aca1` on base `ac0b40f`. All 32 backend tests, TypeScript, production build, Prettier and whitespace checks passed.
+
+| Check | Result |
+| --- | --- |
+| Synthetic upload in Edge at 1366 and 375 px | Pass. Replacing an MP4 with another recording of the same name cleared permission and disabled Create recipe until permission was confirmed again. |
+| Simulated saved upload at 375 px | Pass. The initial media request and a Play retry returned HTTP 503. After recovery, Retry video started within 100 ms of step 2's timestamp and kept guided mode active. The page fetched the recipe once and created no job. |
+| Approved live recipe | Pending the handoff from #12. No AWS calls or private recordings were used. Repeat the #13 checklist with the approved job and share redacted results with #3. |
+
+PowerShell commands from the repository root
+
+```powershell
+$env:AWS_EC2_METADATA_DISABLED='true'
+.venv/Scripts/python.exe -m unittest discover -s tests -v
+git diff --check
+Set-Location frontend
+node_modules/.bin/prettier.cmd --check --end-of-line auto src/main.tsx browser-check.js
+npm.cmd run typecheck
+npm.cmd run build
+node output/verify13.mjs
+```
+
+The local Edge runner executes the tracked [browser checks](../frontend/browser-check.js) with cloud processing disabled. The [frontend README](../frontend/README.md#browser-checks) describes how to run them from a clean checkout.
