@@ -173,7 +173,16 @@ async (page) => {
   await page.route("**" + second.cue_image_url, (route) =>
     route.fulfill({ status: 404 }),
   );
-  result.recipe.steps.push({ ...result.recipe.steps[0] });
+  // Two instructions in one transcript segment, only one visible addition.
+  result.recipe.ingredients[0].original_phrase = "Add milk";
+  result.recipe.steps.push({
+    instruction: "Stir",
+    speech_ms: first.speech_ms,
+    action_ms: null,
+    cue_ms: null,
+    cue_description: null,
+    cue_image_url: null,
+  });
   let key;
   await page.route("**/api/jobs", (route) => {
     const headers = route.request().headers();
@@ -239,6 +248,7 @@ async (page) => {
     .getByRole("img", { name: first.cue_description ?? "Before the action" })
     .evaluate((img) => img.decode());
   await text("Estimated · half · the bowl");
+  await text("“Add milk”");
   await button("Hear the cook").click();
   check(
     await page.locator("video").evaluate((v) => !v.paused),
@@ -264,6 +274,17 @@ async (page) => {
     }
   }
   await text("Step 6 of 6");
+  check(
+    (await page.locator(".active .quote").innerText()) === "“Stir”" &&
+      (await page.locator(".active .amount").innerText()) ===
+        "Quantity unspecified",
+    "speech-only step borrowed the milk quote or amount",
+  );
+  check(
+    (await button("Hear the cook").isEnabled()) &&
+      (await button("See the action").isDisabled()),
+    "speech-only playback controls",
+  );
   await button("Synthetic demo").click();
   await text("Step 1 of 5");
   await button("Guided cooking").waitFor();
