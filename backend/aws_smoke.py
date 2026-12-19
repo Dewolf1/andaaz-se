@@ -1,4 +1,4 @@
-"""Run one approved short recording through the AWS worker and verify its artifacts."""
+"""Estimate one smoke run offline or verify an approved recording through the AWS worker."""
 import argparse
 import json
 import subprocess
@@ -10,10 +10,33 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from backend.aws_adapter import add_aws_arguments, configured_adapter
 from backend.local_api import Jobs, MAX_BYTES
+from backend.relook import MAX_CASES, MAX_MODEL_CALLS, MAX_ROUNDS
 from evaluation.annotations import source_metadata
 from evaluation.arms import capture_no_agent, read_relook
 from evaluation.comparison import baseline_output
 from evaluation.protocol import BaselineCapture, Prediction, read, verify_pack
+
+MAX_CLIP_SECONDS = 60
+
+
+def estimate_usage(extraction_calls, model_call_budget):
+    """Plan one fresh run with evaluation enabled, excluding retries and reruns."""
+    turns = MAX_CASES * MAX_MODEL_CALLS
+    inspections = MAX_CASES * MAX_ROUNDS
+    total = extraction_calls + 1 + turns + inspections
+    return {
+        "mode": "offline_estimate",
+        "max_extraction_model_calls": extraction_calls,
+        "baseline_model_calls": 1,
+        "max_relook_turns": turns,
+        "max_inspection_model_calls": inspections,
+        "max_total_model_calls": total,
+        "model_call_budget_exceeded": None if model_call_budget is None else total > model_call_budget,
+        "transcription_jobs": 1,
+        "max_source_seconds": MAX_CLIP_SECONDS,
+        "max_source_bytes": MAX_BYTES,
+        "s3_objects": ["source.mp4", "transcribe.json"],
+    }
 
 
 def verify_run(folder, metadata):
@@ -49,17 +72,32 @@ def verify_run(folder, metadata):
 
 
 def main(argv=None, *, adapter_factory=configured_adapter):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("recording", type=Path)
-    parser.add_argument("--confirm-live-aws", action="store_true",
-                        help="Confirm consent, approved region/profile and budget for this run")
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("recording", type=Path, nargs="?")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--estimate-only", action="store_true",
+                      help="Estimate usage offline without a recording or AWS access")
+    mode.add_argument("--confirm-live-aws", action="store_true",
+                      help="Confirm consent, approved region/profile and budget for this run")
+    parser.add_argument("--model-call-budget", type=int,
+                        help="Compare an offline estimate with a total model call limit")
     parser.add_argument("--require-inspection", action="store_true",
                         help="Fail unless the re-look tool sends frames for inspection")
     add_aws_arguments(parser)
     parser.set_defaults(aws_evaluate=True, aws_max_calls=2)
     args = parser.parse_args(argv)
-    if not args.confirm_live_aws:
-        parser.error("--confirm-live-aws is required before sending media to AWS")
+    if args.estimate_only:
+        if args.recording is not None or args.require_inspection:
+            parser.error("a recording and --require-inspection are live-only inputs")
+        if args.model_call_budget is not None and args.model_call_budget < 0:
+            parser.error("--model-call-budget must be nonnegative")
+        estimate = estimate_usage(args.aws_max_calls, args.model_call_budget)
+        print(json.dumps(estimate, indent=2))
+        return 1 if estimate["model_call_budget_exceeded"] else 0
+    if args.model_call_budget is not None:
+        parser.error("--model-call-budget is for --estimate-only and cannot enforce live spend")
+    if args.recording is None:
+        parser.error("a recording is required for --confirm-live-aws")
 
     job = None
     try:
@@ -67,8 +105,8 @@ def main(argv=None, *, adapter_factory=configured_adapter):
         if args.recording.suffix.lower() != ".mp4" or not 0 < size <= MAX_BYTES:
             raise ValueError("expected a nonempty MP4 within the upload size limit")
         metadata = source_metadata(args.recording)
-        if not 0 < metadata["duration_ms"] <= 60_000:
-            raise ValueError("use a consented excerpt of at most 60 seconds")
+        if not 0 < metadata["duration_ms"] <= MAX_CLIP_SECONDS * 1000:
+            raise ValueError(f"use a consented excerpt of at most {MAX_CLIP_SECONDS} seconds")
         adapter = adapter_factory(args, required=True)
         output = Path("private/aws-smoke")
         output.mkdir(parents=True, mode=0o700, exist_ok=True)

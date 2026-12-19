@@ -189,3 +189,19 @@ The ignored local runner launched Vite, Edge and a new isolated worker directory
 ## Issue 13 PR verification, 20 December 2026
 
 Reapplied the frontend changes from 9f38e48 on upstream 8cba328. Repeated the 19 December commands above with AWS disabled. All 24 backend tests passed in 12.311 seconds. TypeScript, Vite, diff checks and Edge desktop, mobile and simulated upload checks passed. Approved live verification remains pending.
+
+## Issue 14 offline smoke usage estimate, 20 December 2026
+
+From `5eb7b52`, added an [offline estimate and private review checklist](API.md#estimate-one-smoke-run-offline). The estimator reads the worker's review limits and exits before opening media or building an AWS adapter. Live execution requires the full `--confirm-live-aws` flag. No AWS requests or media uploads were made.
+
+```powershell
+$env:AWS_EC2_METADATA_DISABLED='true'
+.venv/Scripts/python.exe -m backend.aws_smoke --estimate-only --aws-max-calls 2 --model-call-budget 21
+.venv/Scripts/python.exe -m backend.aws_smoke --estimate-only --model-call-budget 20
+.venv/Scripts/python.exe -m unittest discover -s tests -v
+git diff --check
+```
+
+Both examples estimated up to 21 model calls, one transcription job and two S3 objects. The example limit of 21 returned 0 and 20 returned 1 as expected. All 27 offline tests passed in 12.851 seconds. See `tests/test_aws_smoke.py` for boundary, redaction and mixed-mode checks.
+
+**Live readiness remains unverified.** The example limits are synthetic. Obtain the approved configuration and spending limits from #1, verify identity, permissions, location and routing privately, and compare expected costs before the handoff to #12.
