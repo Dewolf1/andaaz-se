@@ -35,7 +35,7 @@ The team animated elements of its [kitchen illustration](../frontend/src/kitchen
 
 ## Winter Hacks demo on YouTube (2:48)
 
-The [Winter Cut](https://youtu.be/IgKy8Zfev-c) uses synthetic examples and Edge captures recorded with Playwright. Microsoft en-IN-NeerjaNeural via edge-tts supplied the narration. The team used Python, Pillow and NumPy for graphics and original synthesized music, FFmpeg for encoding and Codex for scripting, editing and review. The README preview uses the video's YouTube thumbnail.
+The [Winter Cut](https://youtu.be/IgKy8Zfev-c) uses synthetic examples and Edge captures recorded with Playwright. Microsoft en-IN-NeerjaNeural via edge-tts supplied the narration. The team used Python, Pillow and NumPy for graphics and original synthesized music, FFmpeg for encoding and Codex for scripting, editing and review. The README embeds the same cut as a GitHub video attachment.
 
 ## Illustrated walkthrough (1:53)
 

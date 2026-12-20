@@ -4,7 +4,7 @@ Andaaz Se helps a beginner follow a family recipe by preserving the cook's own w
 
 **[Watch the demo on YouTube (2:48)](https://youtu.be/IgKy8Zfev-c)** · [GitHub MP4](evaluation/Winter-Cut.mp4?raw=true) · [Captions](evaluation/Winter-Cut.srt) · [Winter Hacks writeup](evaluation/SUBMISSION.md) · [Credits](docs/CREDITS.md)
 
-[![Watch the Andaaz Se demo on YouTube](https://i.ytimg.com/vi/IgKy8Zfev-c/maxresdefault.jpg)](https://youtu.be/IgKy8Zfev-c)
+https://github.com/user-attachments/assets/7aaa62fb-989c-4c09-b4d8-78885b0e0472
 
 | In the demo | What to look for |
 | --- | --- |
