@@ -58,7 +58,7 @@ class SmokeCommandTests(unittest.TestCase):
         factory.assert_not_called()
 
     def test_required_inspection_checks_evidence_even_when_reviewer_abstains(self):
-        from test_relook import ABSTAIN, END, ScriptedModel
+        from evaluation.scripted_relook import ABSTAIN, END, ScriptedModel
 
         with tempfile.TemporaryDirectory() as directory, chdir(directory):
             fixture = Path("fixture")

@@ -30,7 +30,7 @@ async (page) => {
       "overflow",
     );
     for (const [name, ms] of [
-      ["Hear the cook", 100],
+      ["Find the words", 100],
       ["See the action", 600],
       ["Before the action", 500],
     ]) {
@@ -39,7 +39,7 @@ async (page) => {
         (el) =>
           (el.onseeking = () => (el.dataset.seek = String(el.currentTime))),
       );
-      if (name === "Hear the cook") await button(name).press("Enter");
+      if (name === "Find the words") await button(name).press("Enter");
       else await button(name).click();
       await page.waitForFunction(
         (t) =>
@@ -49,12 +49,27 @@ async (page) => {
         ms,
         { timeout: 2500 },
       );
+      if (name === "Find the words") {
+        await page
+          .locator(".demo-line")
+          .filter({ hasText: "Thoda doodh daalo" })
+          .waitFor();
+      }
     }
     await button("Guided cooking").click();
     await button("Next step").press("Enter");
     await text("Step 2 of 5");
     await button("Next step").click();
-    check(await button("Hear the cook").isDisabled(), "missing speech");
+    check(await button("Find the words").isDisabled(), "missing speech");
+    await text("Strands re-look · Scripted model");
+    await page.getByText(/2 extra frames inspected/).waitFor();
+    await button("Action 2 · 0:02.6").click();
+    check(
+      await page
+        .locator("video")
+        .evaluate((v) => v.paused && Math.abs(v.currentTime - 2.6) < 0.01),
+      "review candidate seek",
+    );
     await button("Exit guided mode").click();
     await button("5 Add sugar").click();
     await text("No pre-action cue available");

@@ -5,43 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from boto3 import Session
-from strands.models import BedrockModel
-
 from backend.relook import MAX_MODEL_CALLS, run_relook
 from evaluation.protocol import read
 from evaluation.run_alignment_fixture import run
-
-
-class ScriptedModel(BedrockModel):
-    """Drive the real Strands tool loop with scripted model stream events."""
-
-    def __init__(self, responses):
-        super().__init__(model_id="fixture", boto_session=Session(
-            region_name="ap-south-1", aws_access_key_id="offline", aws_secret_access_key="offline"))
-        self.responses = iter(responses)
-        self.turns = []
-
-    async def count_tokens(self, *args, **kwargs):
-        return 0
-
-    async def stream(self, messages, *args, **kwargs):
-        self.turns.append(json.loads(json.dumps(messages)))
-        name, inputs = next(self.responses)
-        yield {"messageStart": {"role": "assistant"}}
-        if name:
-            yield {"contentBlockStart": {"start": {"toolUse": {
-                "toolUseId": f"call{len(self.turns)}", "name": name}}}}
-            yield {"contentBlockDelta": {"delta": {"toolUse": {"input": json.dumps(inputs)}}}}
-        else:
-            yield {"contentBlockDelta": {"delta": {"text": "Review submitted."}}}
-        yield {"contentBlockStop": {}}
-        yield {"messageStop": {"stopReason": "tool_use" if name else "end_turn"}}
-
-
-INSPECT = ("inspect_frames", {"start_ms": 2400, "end_ms": 2900, "interval_ms": 500})
-ABSTAIN = ("submit_review", {"outcome": "abstain"})
-END = (None, None)
+from evaluation.scripted_relook import ABSTAIN, END, INSPECT, ScriptedModel
 
 
 class ReLookTests(unittest.IsolatedAsyncioTestCase):

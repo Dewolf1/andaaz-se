@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,12 +14,24 @@ from evaluation.comparison import rates, score
 from evaluation.protocol import prepare
 
 
-def run(output):
+ILLUSTRATION = Path(__file__).parent / "fixtures" / "halwa.mp4"
+ILLUSTRATED_CUES = {
+    "milk-1": "Grated carrots cover the pan. No milk is visible yet.",
+    "milk-2": "A small pool of milk sits in the middle of the carrots.",
+    "carrot-1": "Milk covers most of the centre of the pan.",
+    "carrot-2": "The first handful of carrot is falling into the pan.",
+}
+
+
+def run(output, *, illustrated=False):
     output.mkdir()
     media = output / "fixture.mp4"
-    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=32x32:r=10",
-                    "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono", "-t", "5",
-                    "-c:v", "mpeg4", "-c:a", "aac", str(media)], check=True)
+    if illustrated:
+        shutil.copyfile(ILLUSTRATION, media)
+    else:
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=32x32:r=10",
+                        "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono", "-t", "5",
+                        "-c:v", "mpeg4", "-c:a", "aac", str(media)], check=True)
 
     def save(name, data):
         path = output / name
@@ -56,7 +69,7 @@ def run(output):
         visual.append({"id": name, "interval": interval(start, start + 100),
                        "ingredient": ingredient, "action": "pour", "description": "Add " + ingredient,
                        "frame_id": name, "cue_frame_id": name + "-cue",
-                       "cue_description": "Fixture pre-action state"})
+                       "cue_description": ILLUSTRATED_CUES.get(name) if illustrated else "Fixture pre-action state"})
 
     gold = Labels.model_validate({
         "schema_version": 1, "source_sha256": pack["protocol"]["source_sha256"], "duration_ms": 5_000,
@@ -66,7 +79,8 @@ def run(output):
         "links": [{"speech_id": s, "action_id": a} for s, a in (
             ("delayed", "milk-1"), ("second", "milk-2"), ("retrospective", "sugar"),
         )],
-        "limitations": ["Hand-authored synthetic events. The carrier video is blank."],
+        "limitations": ["Authored events with a silent animation." if illustrated else
+                        "Hand-authored synthetic events. The carrier video is blank."],
     })
     save("labels.json", gold.model_dump())
     events = {"protocol_sha256": pack["protocol_sha256"], "pipeline_revision": "deterministic-v1",
