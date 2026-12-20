@@ -2,6 +2,15 @@
 
 Andaaz Se helps a beginner follow a family recipe by preserving the cook's own words, the state of the food before an action, and the moment that action occurs. It was built for AWS Winter Hacks 2026 around the festival-season tradition of making gajar ka halwa.
 
+[Watch the narrated demo (1:53)](evaluation/andaaz-se-winter-hacks.mp4) · [Captions](evaluation/andaaz-se-winter-hacks.srt) · [Winter Hacks writeup](evaluation/SUBMISSION.md) · [Credits](docs/CREDITS.md)
+
+| In the demo | What to look for |
+| --- | --- |
+| 0:28 | Jump between the words, the pour and the last frame before it. |
+| 0:54 | Step through the mobile view and compare two possible carrot additions. |
+| 1:08 | Inspect a recorded local Strands tool call and its abstention. |
+| 1:28 | See when the decision changes and which instruction still fails. |
+
 ## Try the integrated app
 
 Try the five-second illustrated example with no AWS credentials. The worker aligns authored events, extracts JPEGs from the animation and runs the **AWS open-source Strands Agents SDK** locally with scripted model responses and frame observations.
@@ -65,7 +74,7 @@ Speech and visual extraction are independent. The alignment stage ranks compatib
 | Transcribe, Bedrock extraction, baseline and re-look worker integration | Exercised with mocked AWS responses |
 | Strands Agents | Real local SDK and validator, authored observations and scripted model |
 | Three-arm scoring | Runnable synthetic regression with an intentionally invalid baseline |
-| Consented recording, live AWS usage, measured cooking-video accuracy and demo | Pending |
+| Consented recording, live AWS usage and measured cooking-video accuracy | Pending |
 
 The [architecture decisions](docs/DECISIONS.md) explain the implementation choices and [progress](docs/PROGRESS.md) records tests and known limitations.
 
