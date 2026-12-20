@@ -28,3 +28,11 @@ The frontend build includes [third-party license notices](../frontend/public/thi
 - `frontend/src/kitchen.svg` was introduced in the team's frontend commit `86b8c8d` by the frontend contributor. The release owner should confirm whether any external illustration material requires extra credit before publication.
 - Family recordings, derived photos and voice excerpts require the permission recorded in #1. Keep private source and evaluation artifacts outside Git. Confirm the copyright and publication permission of any additional music, images or recordings used in the demo.
 - Include each contributor's actual AI coding tools in the final submission writeup. Record any additional third-party media and licenses before publishing.
+
+## Illustrated player example
+
+The team animated elements of its [kitchen illustration](../frontend/src/kitchen.svg) for the silent [halwa example](../evaluation/fixtures/halwa.mp4). Codex assisted with the motion, authored event descriptions and integration. Node.js, librsvg and FFmpeg rendered the animation. The app reads the finished MP4. The spoken lines are scripted text. The example contains no family footage or recorded voices.
+
+## Winter Hacks submission video
+
+The [narrated demo](../evaluation/andaaz-se-winter-hacks.mp4) combines screen captures from the team’s Chrome regression run with the illustrated clip, a visual summary of the local Strands trace and the separate clear-case regression report. The test footage is slowed and paused for readability. The opening is an illustrative scenario. The team used Codex for script, animation and editing, Playwright for browser capture, the project fonts, [Canvas](https://github.com/Brooooooklyn/canvas) for motion graphics and FFmpeg for encoding. The voiceover uses [Piper 1.9.2](https://github.com/OHF-Voice/piper1-gpl) and the [LJ Speech medium voice](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD) locally. [LJ Speech dataset](https://keithito.com/LJ-Speech-Dataset/). The film contains synthetic narration and no music.

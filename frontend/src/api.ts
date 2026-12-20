@@ -26,6 +26,16 @@ export type Result = {
     uncertainties: string[];
   };
   alignment: { match_type: string }[];
+  excerpts?: { text: string; start_ms: number; end_ms: number }[];
+  reviews?: {
+    quote: string;
+    speech_ms: number;
+    candidate_ms: number[];
+    matched_ms: Time;
+    frame_count: number;
+    outcome: "resolved" | "abstained";
+    reason: string;
+  }[];
 };
 export type RequestJob = {
   file?: File;
@@ -142,6 +152,23 @@ export async function run(
         throw new TerminalError("No cooking steps were found.");
       const validTime = (ms: Time) =>
         ms === null || (Number.isSafeInteger(ms) && ms >= 0);
+      if (
+        data.reviews !== undefined &&
+        (!Array.isArray(data.reviews) ||
+          data.reviews.some(
+            (review) =>
+              typeof review?.quote !== "string" ||
+              !Array.isArray(review.candidate_ms) ||
+              !review.candidate_ms.every((ms) => ms != null && validTime(ms)) ||
+              review.speech_ms == null ||
+              !validTime(review.speech_ms) ||
+              !validTime(review.matched_ms) ||
+              !Number.isSafeInteger(review.frame_count) ||
+              review.frame_count < 0 ||
+              !["resolved", "abstained"].includes(review.outcome),
+          ))
+      )
+        throw new Error("Invalid evidence review.");
       for (const step of data.recipe.steps) {
         if (
           typeof step?.instruction !== "string" ||

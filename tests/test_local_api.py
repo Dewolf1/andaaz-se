@@ -94,10 +94,18 @@ class LocalApiTests(unittest.TestCase):
                         self.assertEqual(status, 200)
                         recipe = json.loads(payload)
                         self.assertEqual(recipe["mode"], "fixture")
+                        self.assertEqual(recipe["excerpts"][0]["text"], "Thoda doodh daalo")
+                        review, = recipe["reviews"]
+                        self.assertEqual(review, {
+                            "quote": "Add carrots", "speech_ms": 2200, "candidate_ms": [2400, 2600],
+                            "frame_count": 2, "outcome": "abstained", "matched_ms": None,
+                            "reason": "ambiguous_after_inspection",
+                        })
                         self.assertIn({"speech_ms": 100, "action_ms": 600}, recipe["recipe"]["links"])
                         steps = recipe["recipe"]["steps"]
                         cue = next(step for step in steps if step["action_ms"] == 600)
                         self.assertEqual(cue["cue_image_url"], url + "/cues/500.jpg")
+                        self.assertIn("Grated carrots", cue["cue_description"])
                         client.request("GET", cue["cue_image_url"])
                         image = client.getresponse()
                         self.assertEqual(image.status, 200)

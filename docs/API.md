@@ -20,7 +20,7 @@ For upload retries, generate an `Idempotency-Key` per intended job (for example 
 
 The queue records offline mode or a fingerprint of the AWS settings when it accepts an upload. Recovery requires matching profile name, region, bucket, prefix, model, call limit, evaluation settings and extraction revision. Interrupted uploads with missing or changed settings fail with `aws_config_changed` before any service request. This includes pending uploads from older databases. Completed jobs remain readable. Confirm approval before making a fresh submission with a new key. A matching profile name alone cannot verify the current AWS account or role.
 
-Render the `fixture` mode as synthetic. Its blank MP4 carries the playback clock for authored timestamps. Recipe steps expose independently nullable `speech_ms`, `action_ms`, `cue_ms` and `cue_description`. Convert milliseconds to seconds when setting the player's `currentTime`. Match decisions are in `alignment`, including `uncertain_match`. The fixture worker writes the evaluator's `events.json`, `upstream.json`, `no-agent.json` and `report.json` into `private/local-api/{id}/fixture/`.
+Render the `fixture` mode as synthetic. New examples use a silent five-second animated MP4 with authored timestamps. Older saved jobs may contain a blank clip. The optional `excerpts` array supplies synthetic words with `start_ms` and `end_ms` only for the animated example. Recipe steps expose independently nullable `speech_ms`, `action_ms`, `cue_ms` and `cue_description`. Convert milliseconds to seconds when setting the player's `currentTime`. Match decisions are in `alignment`, including `uncertain_match`. The fixture worker writes the evaluator's `events.json`, `upstream.json`, `no-agent.json`, `relook.json` and `report.json` into `private/local-api/{id}/fixture/`.
 
 
 ## Enable the AWS worker
@@ -107,3 +107,7 @@ npm --prefix frontend run dev
 ```
 
 Open `http://127.0.0.1:5173/?job=YOUR_JOB_ID` with the 32-character job ID. The app polls and fetches that existing job without creating a new upload. A ready job works with the worker's AWS configuration disabled. The synthetic demo button returns to the normal demo. Use a completed approved run and retain its original source and artifacts privately.
+
+## Evidence review in the player
+
+The recipe response includes a `reviews` array. Each entry has the quoted instruction, `speech_ms`, `candidate_ms`, nullable `matched_ms`, inspected `frame_count`, `outcome` and `reason`. The worker derives the summary from that job's observations, alignment and recorded Strands calls. Earlier jobs without a review return an empty array. The local illustrated example uses scripted responses and authored observations. Uploaded jobs expose their own stored results. Seeking a candidate does not change the prediction or issue another model request.

@@ -1,5 +1,6 @@
 """Loopback job API with a durable queue and a single local worker."""
 import argparse
+import asyncio
 import hashlib
 import json
 import logging
@@ -13,10 +14,11 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from backend.aws_adapter import ProcessingError, add_aws_arguments, configured_adapter
+from backend.aws_adapter import ProcessingError, add_aws_arguments, configured_adapter, save
 from evaluation.annotations import source_metadata
 from evaluation.protocol import digest as config_digest, read
 from evaluation.run_alignment_fixture import run
+from evaluation.scripted_relook import run_illustrated_review
 
 MAX_BYTES = 150 * 1024 * 1024
 JOB_PATH = re.compile(r"/api/jobs/([0-9a-f]{32})(?:/(recipe|media|cues/([0-9]{1,9})\.jpg))?")
@@ -112,8 +114,10 @@ class Jobs:
                 output = folder / "fixture"
                 if output.exists():
                     shutil.rmtree(output)
-                run(output)
-                prediction = read(output / "upstream.json")["prediction"]
+                run(output, illustrated=True)
+                snapshot = asyncio.run(run_illustrated_review(read(output / "pack.json"), read(output / "events.json")))
+                save(output / "relook.json", snapshot)
+                prediction = snapshot["prediction"]
                 for timestamp in {step["cue_ms"] for step in prediction["steps"]} - {None}:
                     subprocess.run(
                         ["ffmpeg", "-nostdin", "-v", "error", "-ss", str(timestamp / 1000),
@@ -232,8 +236,39 @@ class Handler(BaseHTTPRequestHandler):
             step["cue_image_url"] = (
                 f"/api/jobs/{match[1]}/cues/{timestamp}.jpg" if timestamp in cues else None
             )
-        self.reply(200, {"mode": row["mode"], "media_url": f"/api/jobs/{match[1]}/media",
-                         "recipe": recipe, "alignment": snapshot["alignment"]})
+        body = {"mode": row["mode"], "media_url": f"/api/jobs/{match[1]}/media",
+                "recipe": recipe, "alignment": snapshot["alignment"],
+                "reviews": self.review_summaries(folder, snapshot)}
+        if row["mode"] == "fixture" and reviewed.exists():
+            body["excerpts"] = [{"text": segment["text"], **segment["interval"]}
+                                for segment in read(folder / "transcript.json")]
+        self.reply(200, body)
+
+    @staticmethod
+    def review_summaries(folder, snapshot):
+        """Expose replayable evidence from the job without raw tool or model payloads."""
+        reviews = snapshot.get("relook_reviews", [])
+        if not reviews:
+            return []
+        events = read(folder / "events.json")
+        speech = {item["id"]: item for item in events["speech"]}
+        actions = {item["id"]: item["interval"]["start_ms"] for item in events["visual"]}
+        decisions = {row["speech_id"]: row for row in snapshot["alignment"]}
+        result = []
+        for review in reviews:
+            key = review["speech_id"]
+            frames = [frame for call in review["trace"] if call["tool"] == "inspect_frames"
+                      and call["status"] == "inspected" for frame in call["frame_ids"]]
+            result.append({
+                "quote": speech[key]["quote"],
+                "speech_ms": speech[key]["interval"]["start_ms"],
+                "candidate_ms": [actions[c["visual_id"]] for c in decisions[key]["candidates"]],
+                "matched_ms": actions.get(review["visual_id"]),
+                "frame_count": len(frames),
+                "outcome": review["outcome"],
+                "reason": review["reason"],
+            })
+        return result
 
     @staticmethod
     def cue_files(folder, mode, recipe):

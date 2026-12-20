@@ -1,4 +1,8 @@
-# Demo and writeup draft
+# Winter Hacks release
+
+Use the [narrated local demonstration](andaaz-se-winter-hacks.mp4), [timed captions](andaaz-se-winter-hacks.srt) and [short writeup](SUBMISSION.md) for the illustrated build. The 1:53 film shows the worker, playback, ambiguous match and local SDK trace. Screen captures come from a synthetic run. Live AWS and family-video evaluation remain pending. [Credits](../docs/CREDITS.md)
+
+## Earlier live-recording plan
 
 Production target 2:50. The synthetic integrated app is runnable. Live recording, AWS usage, meaningful measured comparison and excerpt clearance are pending. This is a rehearsal plan until the consented result has been reviewed.
 

@@ -120,7 +120,7 @@ class AWSAdapterTests(unittest.TestCase):
             self.assertEqual(transcribe.start_transcription_job.call_args.kwargs["LanguageCode"], "hi-IN")
 
     def test_worker_captures_baseline_and_inspects_real_fixture_frames_with_mocked_models(self):
-        from test_relook import ABSTAIN, END, ScriptedModel
+        from evaluation.scripted_relook import ABSTAIN, END, ScriptedModel
         from evaluation.arms import read_relook
         from evaluation.run_alignment_fixture import run
 

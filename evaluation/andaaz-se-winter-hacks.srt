@@ -1,0 +1,83 @@
+1
+00:00:00,000 --> 00:00:03,792
+“Add a little milk,” Grandma says.
+
+2
+00:00:03,792 --> 00:00:08,708
+You pause the video. Should the carrots look like this?
+
+3
+00:00:08,708 --> 00:00:11,625
+Or like this?
+
+4
+00:00:11,625 --> 00:00:16,958
+It’s your first winter making her carrot pudding alone. You miss her timing.
+
+5
+00:00:16,958 --> 00:00:21,958
+Our player connects her words to the moment you need to see.
+
+6
+00:00:21,958 --> 00:00:28,167
+Here’s our local app with a five-second animation and scripted instructions.
+
+7
+00:00:28,167 --> 00:00:33,583
+Tap the words. The instruction starts at a tenth of a second.
+
+8
+00:00:33,583 --> 00:00:38,792
+Tap the action. The milk starts pouring half a second later.
+
+9
+00:00:38,792 --> 00:00:44,000
+Now tap “Before the action.” The player pauses just before the pour.
+
+10
+00:00:44,000 --> 00:00:48,708
+You can still see all the grated carrots across the pan.
+
+11
+00:00:48,708 --> 00:00:53,667
+And “a little” stays unspecified. The cook gave no measurement.
+
+12
+00:00:53,667 --> 00:00:58,875
+In guided cooking, move through the recipe one step at a time.
+
+13
+00:00:58,875 --> 00:01:03,750
+Then things get tricky. One instruction says “add carrots.”
+
+14
+00:01:03,750 --> 00:01:08,458
+Two handfuls go in. Which one did the cook mean?
+
+15
+00:01:08,458 --> 00:01:14,833
+Here the worker runs the open-source Strands Agents SDK from AWS.
+
+16
+00:01:14,833 --> 00:01:21,500
+A scripted model requests a closer look. The tool returns two sample observations.
+
+17
+00:01:21,500 --> 00:01:27,583
+Both show carrots, so the words stay unlinked. You can check either action.
+
+18
+00:01:27,583 --> 00:01:33,875
+In a separate test, only one observation matches. The validator accepts the link.
+
+19
+00:01:33,875 --> 00:01:39,750
+That checks the decision rule. Real cooking accuracy is still unmeasured.
+
+20
+00:01:39,750 --> 00:01:46,500
+We tested storage, transcription and Bedrock with mocks. The agent ran locally.
+
+21
+00:01:46,500 --> 00:01:52,708
+Next winter, when someone says “add a little,” you’ll know where to look.

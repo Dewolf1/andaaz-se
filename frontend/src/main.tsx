@@ -269,6 +269,15 @@ function Recipe({ data }: { data: Result }) {
     return () => player?.pause();
   }, []);
   const step = steps[index];
+  const activeReviews = data.reviews?.filter(
+    (r) => step.action_ms != null && r.candidate_ms.includes(step.action_ms),
+  );
+  const demoLine =
+    demo &&
+    !playing &&
+    data.excerpts?.find(
+      (line) => line.start_ms <= time * 1000 && time * 1000 < line.end_ms,
+    );
   // Multiple instructions may share a transcript segment. Only a linked
   // action can identify an ingredient for the active step.
   const ingredient =
@@ -300,13 +309,20 @@ function Recipe({ data }: { data: Result }) {
     if (auto && v.error) v.load();
     v.currentTime = ms / 1000;
     tick(v.currentTime);
-    if (!auto) return v.pause();
+    if (!auto) {
+      v.pause();
+      return;
+    }
     warn("");
     v.parentElement?.scrollIntoView({ block: "nearest" });
     v.play().catch((e) => {
       if (e.name !== "AbortError" && !v.error)
         warn("Playback could not start. Try again.");
     });
+  }
+  function inspect(ms: number) {
+    seek(ms, false);
+    video.current?.parentElement?.scrollIntoView({ block: "nearest" });
   }
   function startPlayback() {
     seek(duration > 0 && time >= duration ? 0 : time * 1000);
@@ -329,7 +345,9 @@ function Recipe({ data }: { data: Result }) {
             {steps.length} steps <Clock3 />
             {clock(duration)}
           </div>
-          <h1>{recipe.title}</h1>
+          <h1>
+            {demo && data.excerpts?.length ? "Gajar ka halwa" : recipe.title}
+          </h1>
         </div>
         <button aria-pressed={guided} onClick={() => guide(!guided)}>
           <Scan />
@@ -356,9 +374,10 @@ function Recipe({ data }: { data: Result }) {
                 warn("This video could not be loaded.");
               }}
             />
-            {demo && <div className="art" />}
+            {demo && !data.excerpts?.length && <div className="art" />}
+            {demoLine && <span className="demo-line">“{demoLine.text}”</span>}
             <button
-              className="toggle"
+              className={time > 0 && !playing ? "toggle inspecting" : "toggle"}
               aria-label={playing ? "Pause video" : "Play video"}
               onClick={() =>
                 playing ? video.current?.pause() : startPlayback()
@@ -368,7 +387,7 @@ function Recipe({ data }: { data: Result }) {
             </button>
             <div className="controls">
               <span>
-                {clock(time)} / {clock(duration)}
+                {stamp(Math.round(time * 1000))} / {clock(duration)}
               </span>
               <input
                 aria-label="Video position"
@@ -407,7 +426,9 @@ function Recipe({ data }: { data: Result }) {
           )}
           {demo && (
             <small>
-              Illustrated demo · The sample video has no sound or footage.
+              {data.excerpts?.length
+                ? "Silent animation · The words and actions are scripted for this example."
+                : "Illustrated demo · The sample video has no sound or footage."}
             </small>
           )}
         </div>
@@ -440,14 +461,21 @@ function Recipe({ data }: { data: Result }) {
               <div className="actions">
                 {(
                   [
-                    ["Hear the cook", step.speech_ms, AudioLines],
-                    ["See the action", step.action_ms, Eye],
+                    [
+                      demo ? "Find the words" : "Hear the cook",
+                      step.speech_ms,
+                      AudioLines,
+                      !demo,
+                    ],
+                    ["See the action", step.action_ms, Eye, true],
                   ] as const
-                ).map(([label, ms, Icon]) => (
+                ).map(([label, ms, Icon, autoplay]) => (
                   <button
                     key={label}
                     disabled={ms == null}
-                    onClick={() => ms != null && seek(ms)}
+                    onClick={() =>
+                      ms != null && (autoplay ? seek(ms) : inspect(ms))
+                    }
                   >
                     <Icon />
                     {label}
@@ -459,9 +487,7 @@ function Recipe({ data }: { data: Result }) {
                 <button
                   className="cue"
                   disabled={step.cue_ms == null}
-                  onClick={() =>
-                    step.cue_ms != null && seek(step.cue_ms, false)
-                  }
+                  onClick={() => step.cue_ms != null && inspect(step.cue_ms)}
                 >
                   <CueImage key={index} step={step} />
                   <span>
@@ -510,6 +536,42 @@ function Recipe({ data }: { data: Result }) {
           </div>
         </section>
       </div>
+      {!done &&
+        activeReviews?.map((review, i) => (
+          <section
+            className="evidence"
+            key={i}
+            aria-label="Strands evidence review"
+          >
+            <div className="eyebrow">
+              Strands re-look {demo && " · Scripted model"}
+            </div>
+            <h3>“{review.quote}”</h3>
+            <p>
+              {review.frame_count} extra{" "}
+              {review.frame_count === 1 ? "frame" : "frames"} inspected.{" "}
+              {review.outcome === "resolved" && review.matched_ms != null
+                ? `Evidence supports the action at ${stamp(review.matched_ms)}.`
+                : review.reason === "ambiguous_after_inspection"
+                  ? "More than one action still fits. The words stay unlinked."
+                  : "The review could not verify a match. Check the source."}
+            </p>
+            <div className="evidence-times">
+              <button
+                onClick={() =>
+                  demo ? inspect(review.speech_ms) : seek(review.speech_ms)
+                }
+              >
+                <AudioLines /> Words · {stamp(review.speech_ms)}
+              </button>
+              {review.candidate_ms.map((ms, n) => (
+                <button key={n} onClick={() => inspect(ms)}>
+                  <Eye /> Action {n + 1} · {stamp(ms)}
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
       <div className="sub">
         <h3>Recipe steps</h3>
         {review && (

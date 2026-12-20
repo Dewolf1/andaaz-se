@@ -160,6 +160,40 @@ video,
 .art {
   background: center/cover url("./kitchen.svg");
 }
+.demo-line {
+  position: absolute;
+  top: 8%;
+  left: 5%;
+  color: #fff9ef;
+  background: #16382ef0;
+  border-radius: 9px;
+  padding: 7px 12px;
+  font-weight: 650;
+}
+.evidence {
+  margin-top: 20px;
+  background: #e7efe4;
+  border-radius: 17px;
+  padding: 20px 24px;
+}
+.evidence h3 {
+  margin-top: 10px;
+}
+.evidence p {
+  margin: 8px 0 14px;
+}
+.evidence-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.evidence-times button {
+  font-variant-numeric: tabular-nums;
+  background: #fffefa;
+}
+.evidence-times button:focus {
+  outline: 2px solid var(--green);
+}
 .player button {
   color: white;
   border: 0;
@@ -175,6 +209,16 @@ video,
   border-radius: 50%;
   background: #19281fce;
   fill: white;
+}
+.toggle.inspecting {
+  align-items: end;
+  justify-content: start;
+  padding: 0 0 52px 16px;
+}
+.toggle.inspecting svg {
+  width: 42px;
+  height: 42px;
+  padding: 12px;
 }
 .toggle:not(:hover):not(:focus-visible) .lucide-pause {
   opacity: 0;
@@ -353,7 +397,7 @@ details button {
   display: block;
 }
 .guided .player {
-  aspect-ratio: 2.8;
+  aspect-ratio: 2.1;
 }
 .guided .art {
   background-position: center 55%;

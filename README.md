@@ -2,9 +2,23 @@
 
 Andaaz Se helps a beginner follow a family recipe by preserving the cook's own words, the state of the food before an action, and the moment that action occurs. It was built for AWS Winter Hacks 2026 around the festival-season tradition of making gajar ka halwa.
 
+[Watch the narrated demo (1:53)](evaluation/andaaz-se-winter-hacks.mp4) · [Captions](evaluation/andaaz-se-winter-hacks.srt) · [Winter Hacks writeup](evaluation/SUBMISSION.md) · [Credits](docs/CREDITS.md)
+
+| In the demo | What to look for |
+| --- | --- |
+| 0:28 | Jump between the words, the pour and the last frame before it. |
+| 0:54 | Step through the mobile view and compare two possible carrot additions. |
+| 1:08 | Inspect a recorded local Strands tool call and its abstention. |
+| 1:28 | See when the decision changes and which instruction still fails. |
+
 ## Try the integrated app
 
-The local synthetic example exercises the real worker, alignment and recipe playback without AWS credentials. Its source is a generated silent video and its events are authored fixtures.
+Try the five-second illustrated example with no AWS credentials. The worker aligns authored events, extracts JPEGs from the animation and runs the **AWS open-source Strands Agents SDK** locally with scripted model responses and frame observations.
+
+1. Select **Find the words** to locate “Thoda doodh daalo” at 0.1 seconds. The amount stays unspecified.
+2. Choose **Before the action** at 0.5 seconds, then **See the action** at 0.6 seconds. Compare the carrots before and during the pour.
+3. Open **Guided cooking** and advance to step 3. Compare the actions at 2.4 and 2.6 seconds in **Strands re-look**. Both observations support carrots, so the speech remains unlinked.
+4. Jump to step 5. A cut separates the earlier frame from the action, so the player omits the cue.
 
 Install Git, FFmpeg (including ffprobe), uv with Python 3.12, and Node 22.19 or compatible. From a fresh clone:
 
@@ -25,7 +39,7 @@ uv run --locked python -m backend.local_api
 npm --prefix frontend run dev
 ```
 
-After both services finish starting, open [the local app](http://127.0.0.1:5173). Explore the synthetic recipe, switch between steps, inspect the cue frame and seek to the speech or action time. The frontend proxies API and media requests to the loopback worker at port 8765. See [frontend instructions](frontend/README.md) for browser checks.
+After both services start, open [the local app](http://127.0.0.1:5173). The frontend proxies API and media requests to the loopback worker at port 8765. See [frontend instructions](frontend/README.md) for browser checks.
 
 ## How it works
 
@@ -58,8 +72,9 @@ Speech and visual extraction are independent. The alignment stage ranks compatib
 | --- | --- |
 | Upload, asynchronous jobs, playback, cue images and guided mode | Implemented and exercised offline with synthetic input |
 | Transcribe, Bedrock extraction, baseline and re-look worker integration | Exercised with mocked AWS responses |
-| Three-arm scoring | Runnable offline on a saved synthetic comparison |
-| Consented recording, live AWS usage, measured cooking-video accuracy and demo | Pending |
+| Strands Agents | Real local SDK and validator, authored observations and scripted model |
+| Three-arm scoring | Runnable synthetic regression with an intentionally invalid baseline |
+| Consented recording, live AWS usage and measured cooking-video accuracy | Pending |
 
 The [architecture decisions](docs/DECISIONS.md) explain the implementation choices and [progress](docs/PROGRESS.md) records tests and known limitations.
 
