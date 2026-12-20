@@ -2,14 +2,16 @@
 
 Andaaz Se helps a beginner follow a family recipe by preserving the cook's own words, the state of the food before an action, and the moment that action occurs. It was built for AWS Winter Hacks 2026 around the festival-season tradition of making gajar ka halwa.
 
-[Watch the narrated demo (1:53)](evaluation/andaaz-se-winter-hacks.mp4) · [Captions](evaluation/andaaz-se-winter-hacks.srt) · [Winter Hacks writeup](evaluation/SUBMISSION.md) · [Credits](docs/CREDITS.md)
+**[Watch the demo on YouTube (2:48)](https://youtu.be/IgKy8Zfev-c)** · [GitHub MP4](evaluation/Winter-Cut.mp4?raw=true) · [Captions](evaluation/Winter-Cut.srt) · [Winter Hacks writeup](evaluation/SUBMISSION.md) · [Credits](docs/CREDITS.md)
+
+[![Watch the Andaaz Se demo on YouTube](https://i.ytimg.com/vi/IgKy8Zfev-c/maxresdefault.jpg)](https://youtu.be/IgKy8Zfev-c)
 
 | In the demo | What to look for |
 | --- | --- |
-| 0:28 | Jump between the words, the pour and the last frame before it. |
-| 0:54 | Step through the mobile view and compare two possible carrot additions. |
-| 1:08 | Inspect a recorded local Strands tool call and its abstention. |
-| 1:28 | See when the decision changes and which instruction still fails. |
+| [0:33](https://youtu.be/IgKy8Zfev-c?t=33) | Jump from the spoken instruction to the pour, then back to the frame before it. |
+| [1:12](https://youtu.be/IgKy8Zfev-c?t=72) | See why guided cooking flags two possible carrot additions for review. |
+| [1:35](https://youtu.be/IgKy8Zfev-c?t=95) | Follow the local Strands tool call and see why the agent leaves the match open. |
+| [2:03](https://youtu.be/IgKy8Zfev-c?t=123) | Compare the results on a clearer example and see which instruction still fails. |
 
 ## Try the integrated app
 
