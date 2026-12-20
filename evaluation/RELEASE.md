@@ -95,3 +95,25 @@ The internal submission target remains 20:00 IST on December 20. Begin final cap
 [Play or download the 48-second captioned rehearsal](synthetic-rehearsal.mp4). It uses six still captures from the local player, fixture comparison card and offline test output. The player seek was verified at 0.5 s. The comparison card uses the separate clear-evidence scenario. The final frame identifies the mocked services and test results. The source is the generated silent fixture and the project illustration. [Credits](../docs/CREDITS.md)
 
 **Status copy for the writeup.** Andaaz Se links a recipe step to the cook's words, the visible action and a pre-action cue. We verified these controls on a generated local example. In one authored evaluator case, the intentionally truncated baseline recovered 0/4 links, the no-agent checkpoint recovered 3/4 and the scripted re-look recovered 4/4. Re-look still left an incorrect second carrot instruction. These are fixture results. Zero consented recordings have been scored in this release record. Actual AWS usage and cooking-video performance await the approved run. The public repository opened signed out. The final video link and excerpt permissions are pending.
+
+## Narrated offline demo · 20 December 2026
+
+[Play the 2 minute 48 second demo](Andaaz-Se-Demo.mp4) or [read the timed captions](Andaaz-Se-Demo.srt). English narration and captions accompany the silent synthetic example. The opening imagines a beginner cooking alone. No family recording or testimony appears.
+
+| Start | What to check |
+| --- | --- |
+| 0:00 | Why the timing of milk matters to a first-time halwa cook |
+| 0:25 | Local player, speech at 0.1 s, action at 0.6 s, blank test cue at 0.5 s |
+| 1:12 | Guided step change and disabled speech control |
+| 1:36 | Strands SDK trace redrawn from the ambiguous fixture with a scripted model |
+| 2:03 | Separate clear case, deliberately truncated baseline and remaining instruction error |
+| 2:27 | Test scope and unverified family-video performance |
+
+### What informed the edit
+
+The [Winter Hacks organizer](https://www.wemakedevs.org/aws/winter) asks for a demo under three minutes and accepts local AWS open-source tools. I could not verify a 2025 edition with the same name. The comparisons below use timed YouTube captions and project documentation. They support observations about narrative sequence only. Neither project's footage, music nor graphics appear here.
+
+- The organizer lists WristHeat as an Env Hacks winner. Its [demo](https://youtu.be/km2n0f3IRJk) moves from individual risk to a color signal by 0:41, starts a watch session around 1:30 and identifies simulated participants around 2:23. The [team article](https://builder.aws.com/content/3KYZIqiseHRSfzaBh86upmYBAU1/we-almost-got-bitten-by-a-snake-yet-the-hard-part-was-streaming-the-heart-rate) separates a watch run from the group simulation. Our equivalent is one small decision a cook can see, with the synthetic label present throughout.
+- The [2025 AWS AI Agent Global Hackathon gallery](https://aws-agent-hackathon.devpost.com/project-gallery) lists [AegisAgent](https://devpost.com/software/aegisagent-an-insurance-claim-app-fully-developed-by-kiro) as a winner. Its [demo](https://youtu.be/FNWsFtOX4d4) introduces evidence near 0:28, challenges a decision around 1:17 and withholds approval around 1:28. We follow a disputed carrot match through inspection and abstention before showing the separate scorecard.
+
+This cut covers offline behavior. Public YouTube publication, consented evaluation and any claims about cloud performance remain pending.

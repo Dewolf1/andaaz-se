@@ -28,3 +28,7 @@ The frontend build includes [third-party license notices](../frontend/public/thi
 - `frontend/src/kitchen.svg` was introduced in the team's frontend commit `86b8c8d` by the frontend contributor. The release owner should confirm whether any external illustration material requires extra credit before publication.
 - Family recordings, derived photos and voice excerpts require the permission recorded in #1. Keep private source and evaluation artifacts outside Git. Confirm the copyright and publication permission of any additional music, images or recordings used in the demo.
 - Include each contributor's actual AI coding tools in the final submission writeup. Record any additional third-party media and licenses before publishing.
+
+## Narrated synthetic demo
+
+Codex assisted with the script, motion graphics and edit. Playwright captured the local React player in Edge as stills and frame sequences. The film uses the repository kitchen.svg illustration and silent generated test media. Python, Pillow and NumPy rendered typography, animation and an original synthesized score. Microsoft en-IN-NeerjaNeural via edge-tts voiced the new script. FFmpeg encoded the film. yt-dlp retrieved public captions for editorial research only. References and links appear in [release notes](../evaluation/RELEASE.md). No third-party winner media was incorporated.

@@ -275,3 +275,9 @@ On base `9b789c0`, added mocked smoke regressions for an empty answer and an ans
 ## AWS smoke failure diagnostics
 
 From `0c6ada9`, reproduced a mocked Bedrock baseline denial that returned only `artifact_verification_failed` and lost the AWS request ID. The smoke runner now reports the baseline stage. It also reports service failures during upload, transcription, extraction and re-look, and records failed inspection requests. AWS codes and request IDs stay in private job artifacts. The regression exercises baseline, upload and inspection failures and checks the summary excludes those details. With FFmpeg on PATH, `uv sync --locked --offline --python 3.12`, `uv run --locked --offline python -m unittest discover -s tests -v` (32 passed in 37.262 seconds), and `git diff --check` passed. Live AWS verification remains in #12.
+
+## Issue 3 · Narrated offline cut, 20 December 2026
+
+Base 26d1073. Ran `python -m uv sync --locked --python 3.12`, `.venv/Scripts/python -m unittest discover -s tests -v` (32 passed in 26.013 s), `.venv/Scripts/python -m backend.local_api`, `npm --prefix frontend ci` and `npm --prefix frontend run dev`. Local production commands in the editing workspace were `python capture.py`, `python motion.py`, `python voice.py`, `python sound.py`, `python film.py` and `python subtitles.py`. Editing intermediates are excluded from the release.
+
+[Demo](../evaluation/Andaaz-Se-Demo.mp4) and [captions](../evaluation/Andaaz-Se-Demo.srt). Verified with `ffprobe -v error -show_entries stream=codec_name,width,height,duration,nb_frames evaluation/Andaaz-Se-Demo.mp4` (1280×720 H.264, 4022 frames, AAC, 167.6 s) and `ffmpeg -v error -xerror -i evaluation/Andaaz-Se-Demo.mp4 -f null -` (exit 0). Reviewed sampled frames and opening audio. Synthetic inputs and local SDK only. Next, review for publication. Any live replacement needs approved geography, spend, media consent, independent annotations and separate public clearance.
