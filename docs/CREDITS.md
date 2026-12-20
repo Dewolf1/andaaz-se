@@ -28,3 +28,7 @@ The frontend build includes [third-party license notices](../frontend/public/thi
 - `frontend/src/kitchen.svg` was introduced in the team's frontend commit `86b8c8d` by the frontend contributor. The release owner should confirm whether any external illustration material requires extra credit before publication.
 - Family recordings, derived photos and voice excerpts require the permission recorded in #1. Keep private source and evaluation artifacts outside Git. Confirm the copyright and publication permission of any additional music, images or recordings used in the demo.
 - Include each contributor's actual AI coding tools in the final submission writeup. Record any additional third-party media and licenses before publishing.
+
+## Illustrated player example
+
+The team animated elements of its [kitchen illustration](../frontend/src/kitchen.svg) for the silent [halwa example](../evaluation/fixtures/halwa.mp4). Codex assisted with the motion, authored event descriptions and integration. Node.js, librsvg and FFmpeg rendered the animation. The app reads the finished MP4. The spoken lines are scripted text. The example contains no family footage or recorded voices.

@@ -19,10 +19,17 @@ async (page) => {
       );
     await page.locator(".cue img").evaluate((img) => img.decode());
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({
-      path: "output/playwright/" + width + ".png",
-      fullPage: true,
-    });
+    const capture = async (suffix = "") => {
+      await page.waitForFunction(() => {
+        const video = document.querySelector("video");
+        return video.readyState >= 2 && !video.seeking;
+      });
+      await page.screenshot({
+        path: "output/playwright/" + width + suffix + ".png",
+        fullPage: true,
+      });
+    };
+    await capture();
     check(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -54,15 +61,29 @@ async (page) => {
           .locator(".demo-line")
           .filter({ hasText: "Thoda doodh daalo" })
           .waitFor();
+        await capture("-words");
+      } else if (name === "See the action") {
+        await page.waitForFunction(
+          () => document.querySelector("video").currentTime >= 0.9,
+        );
+        await capture("-pour");
+      } else {
+        await capture("-cue");
+        check(
+          await v.evaluate((el) => el.paused && el.currentTime === 0.5),
+          "cue must pause before the pour",
+        );
       }
     }
     await button("Guided cooking").click();
     await button("Next step").press("Enter");
     await text("Step 2 of 5");
+    await capture("-guided");
     await button("Next step").click();
     check(await button("Find the words").isDisabled(), "missing speech");
     await text("Strands re-look · Scripted model");
     await page.getByText(/2 extra frames inspected/).waitFor();
+    await capture("-review");
     await button("Action 2 · 0:02.6").click();
     check(
       await page
@@ -70,9 +91,11 @@ async (page) => {
         .evaluate((v) => v.paused && Math.abs(v.currentTime - 2.6) < 0.01),
       "review candidate seek",
     );
+    await capture("-second");
     await button("Exit guided mode").click();
     await button("5 Add sugar").click();
     await text("No pre-action cue available");
+    await capture("-cut");
     await text("Quantity unspecified");
     check(
       (await page

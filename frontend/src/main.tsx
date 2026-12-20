@@ -274,6 +274,7 @@ function Recipe({ data }: { data: Result }) {
   );
   const demoLine =
     demo &&
+    !playing &&
     data.excerpts?.find(
       (line) => line.start_ms <= time * 1000 && time * 1000 < line.end_ms,
     );
@@ -308,13 +309,20 @@ function Recipe({ data }: { data: Result }) {
     if (auto && v.error) v.load();
     v.currentTime = ms / 1000;
     tick(v.currentTime);
-    if (!auto) return v.pause();
+    if (!auto) {
+      v.pause();
+      return;
+    }
     warn("");
     v.parentElement?.scrollIntoView({ block: "nearest" });
     v.play().catch((e) => {
       if (e.name !== "AbortError" && !v.error)
         warn("Playback could not start. Try again.");
     });
+  }
+  function inspect(ms: number) {
+    seek(ms, false);
+    video.current?.parentElement?.scrollIntoView({ block: "nearest" });
   }
   function startPlayback() {
     seek(duration > 0 && time >= duration ? 0 : time * 1000);
@@ -369,7 +377,7 @@ function Recipe({ data }: { data: Result }) {
             {demo && !data.excerpts?.length && <div className="art" />}
             {demoLine && <span className="demo-line">“{demoLine.text}”</span>}
             <button
-              className="toggle"
+              className={time > 0 && !playing ? "toggle inspecting" : "toggle"}
               aria-label={playing ? "Pause video" : "Play video"}
               onClick={() =>
                 playing ? video.current?.pause() : startPlayback()
@@ -457,15 +465,16 @@ function Recipe({ data }: { data: Result }) {
                       demo ? "Find the words" : "Hear the cook",
                       step.speech_ms,
                       AudioLines,
+                      !demo,
                     ],
-                    ["See the action", step.action_ms, Eye],
+                    ["See the action", step.action_ms, Eye, true],
                   ] as const
-                ).map(([label, ms, Icon]) => (
+                ).map(([label, ms, Icon, autoplay]) => (
                   <button
                     key={label}
                     disabled={ms == null}
                     onClick={() =>
-                      ms != null && seek(ms, !(demo && Icon === AudioLines))
+                      ms != null && (autoplay ? seek(ms) : inspect(ms))
                     }
                   >
                     <Icon />
@@ -478,9 +487,7 @@ function Recipe({ data }: { data: Result }) {
                 <button
                   className="cue"
                   disabled={step.cue_ms == null}
-                  onClick={() =>
-                    step.cue_ms != null && seek(step.cue_ms, false)
-                  }
+                  onClick={() => step.cue_ms != null && inspect(step.cue_ms)}
                 >
                   <CueImage key={index} step={step} />
                   <span>
@@ -550,11 +557,15 @@ function Recipe({ data }: { data: Result }) {
                   : "The review could not verify a match. Check the source."}
             </p>
             <div className="evidence-times">
-              <button onClick={() => seek(review.speech_ms, !demo)}>
+              <button
+                onClick={() =>
+                  demo ? inspect(review.speech_ms) : seek(review.speech_ms)
+                }
+              >
                 <AudioLines /> Words · {stamp(review.speech_ms)}
               </button>
               {review.candidate_ms.map((ms, n) => (
-                <button key={n} onClick={() => seek(ms, false)}>
+                <button key={n} onClick={() => inspect(ms)}>
                   <Eye /> Action {n + 1} · {stamp(ms)}
                 </button>
               ))}

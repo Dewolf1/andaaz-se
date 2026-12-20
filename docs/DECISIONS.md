@@ -81,3 +81,9 @@ Keep the first API loopback-only and use a development proxy for the frontend. P
 Bind each upload to its processing settings in the same transaction that queues it. Missing or mismatched settings stop recovery before service calls. The fingerprint stays local. Existing job IDs remain stable on retry, and a fresh submission requires a new key.
 
 Keep the same vision budget and the two-second cue rule. For widely spaced samples, reserve a close pair within each batch and widen the other gaps. Version the extraction change so evaluations cannot silently pool the two sampling plans. Count attempted inspection requests for usage and use validated observations to determine inspection success.
+
+## 20 December 2026 · Show what the local example can prove
+
+An unchanging illustration hid the difference between the frame before the pour and the pour itself. Package one small animated MP4 created from the kitchen art for new player fixtures. Freeze the request against those exact bytes and extract cue JPEGs with FFmpeg. Keep the original command-line fixture and saved evaluation artifacts reproducible. Older player jobs retain the previous presentation.
+
+The local example invokes the Strands SDK through a network-free scripted provider. Its frame observations are authored and the interface names the simulation. The player displays a summary of the actual persisted review and allows source jumps. An upload can show a review only from its own saved run. Revisit the example when a recording has separate clearance for publication.

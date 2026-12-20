@@ -210,6 +210,16 @@ video,
   background: #19281fce;
   fill: white;
 }
+.toggle.inspecting {
+  align-items: end;
+  justify-content: start;
+  padding: 0 0 52px 16px;
+}
+.toggle.inspecting svg {
+  width: 42px;
+  height: 42px;
+  padding: 12px;
+}
 .toggle:not(:hover):not(:focus-visible) .lucide-pause {
   opacity: 0;
 }
