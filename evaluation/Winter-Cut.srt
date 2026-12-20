@@ -1,0 +1,159 @@
+1
+00:00:00,000 --> 00:00:02,875
+Dadi says, “Add a little milk.”
+
+2
+00:00:02,875 --> 00:00:07,750
+But when? What should the pan look like?
+
+3
+00:00:07,750 --> 00:00:11,875
+It's your first winter making gajar ka halwa on your own.
+
+4
+00:00:11,875 --> 00:00:16,750
+You know the ingredients. You miss her timing.
+
+5
+00:00:16,750 --> 00:00:20,875
+Andaaz Se puts her words beside the moment to look for.
+
+6
+00:00:20,875 --> 00:00:24,708
+Let's try it in our working recipe player.
+
+7
+00:00:24,708 --> 00:00:28,375
+This five-second example is synthetic and silent.
+
+8
+00:00:28,375 --> 00:00:33,125
+The illustration stands in for a family recording.
+
+9
+00:00:33,125 --> 00:00:38,125
+Here's the first instruction. Thoda doodh daalo.
+
+10
+00:00:38,125 --> 00:00:41,583
+The words start a tenth of a second in.
+
+11
+00:00:41,583 --> 00:00:45,708
+Tap “See the action” and the player jumps ahead.
+
+12
+00:00:45,708 --> 00:00:49,625
+The pour is marked at six tenths of a second.
+
+13
+00:00:49,625 --> 00:00:52,000
+Now go back just one tenth.
+
+14
+00:00:52,000 --> 00:00:56,708
+“Before the action” pauses at half a second.
+
+15
+00:00:56,708 --> 00:01:01,250
+That's the frame you'd check against your own pan.
+
+16
+00:01:01,250 --> 00:01:04,042
+Here, the test frame is blank.
+
+17
+00:01:04,042 --> 00:01:08,667
+How much is a little? The words don't tell us.
+
+18
+00:01:08,667 --> 00:01:12,292
+So the recipe leaves the quantity open.
+
+19
+00:01:12,292 --> 00:01:16,000
+Switch to guided cooking and move ahead one step.
+
+20
+00:01:16,000 --> 00:01:19,833
+There's a second instruction to add milk.
+
+21
+00:01:19,833 --> 00:01:25,000
+Next come the carrots. There are two possible matches.
+
+22
+00:01:25,000 --> 00:01:28,167
+Which action belongs to the words?
+
+23
+00:01:28,167 --> 00:01:31,375
+The player flags the step for review.
+
+24
+00:01:31,375 --> 00:01:35,708
+It disables the speech shortcut instead of guessing.
+
+25
+00:01:35,708 --> 00:01:38,875
+Here's how we check that decision locally.
+
+26
+00:01:38,875 --> 00:01:44,542
+We use the open source Strands Agents SDK from AWS.
+
+27
+00:01:44,542 --> 00:01:49,000
+In this offline test, a scripted model calls a tool.
+
+28
+00:01:49,000 --> 00:01:53,542
+It requests two more frames around the carrot actions.
+
+29
+00:01:53,542 --> 00:01:56,875
+The extra evidence still can't separate them.
+
+30
+00:01:56,875 --> 00:02:03,000
+The agent abstains. The original prediction stays intact.
+
+31
+00:02:03,000 --> 00:02:05,792
+What if the evidence is clear?
+
+32
+00:02:05,792 --> 00:02:09,958
+We tested a separate example with four known links.
+
+33
+00:02:09,958 --> 00:02:14,875
+We deliberately cut the baseline short. It gets zero.
+
+34
+00:02:14,875 --> 00:02:19,333
+Our matching rules alone recover three of four.
+
+35
+00:02:19,333 --> 00:02:23,583
+With a scripted second look, all four links match.
+
+36
+00:02:23,583 --> 00:02:27,417
+But a second carrot instruction is still wrong.
+
+37
+00:02:27,417 --> 00:02:32,875
+These are software checks. We haven't scored family videos.
+
+38
+00:02:32,875 --> 00:02:37,083
+Bedrock and Transcribe are mocked in our tests.
+
+39
+00:02:37,083 --> 00:02:42,625
+A family recipe is more than a list of ingredients.
+
+40
+00:02:42,625 --> 00:02:47,583
+It's knowing when. That's what we want to pass on.
