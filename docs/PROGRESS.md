@@ -275,3 +275,30 @@ On base `9b789c0`, added mocked smoke regressions for an empty answer and an ans
 ## AWS smoke failure diagnostics
 
 From `0c6ada9`, reproduced a mocked Bedrock baseline denial that returned only `artifact_verification_failed` and lost the AWS request ID. The smoke runner now reports the baseline stage. It also reports service failures during upload, transcription, extraction and re-look, and records failed inspection requests. AWS codes and request IDs stay in private job artifacts. The regression exercises baseline, upload and inspection failures and checks the summary excludes those details. With FFmpeg on PATH, `uv sync --locked --offline --python 3.12`, `uv run --locked --offline python -m unittest discover -s tests -v` (32 passed in 37.262 seconds), and `git diff --check` passed. Live AWS verification remains in #12.
+
+## Issue 3 · Winter cut, 20 December 2026
+
+Base 26d1073. [Film, captions, project review and credits](../evaluation/WINTER-CUT.md). The independent edit uses existing synthetic production takes. No pipeline or label changes. Local checks on this revision passed 32 tests in 46.141 seconds. The shared frontend checkout had a locked esbuild binary during npm ci. Restored dependencies from frontend with npm install --no-audit --no-fund --no-save. Typecheck and build then passed. Separate fixture replay matched the saved JSON. Commands from the repository root unless noted.
+
+~~~powershell
+uv sync --locked --python 3.12
+uv run --locked python -m unittest discover -s tests -v
+npm --prefix frontend ci
+Push-Location frontend
+npm install --no-audit --no-fund --no-save
+npm run typecheck
+npm run build
+Pop-Location
+$d='evaluation/fixtures/clear'
+uv run --locked --offline python -m evaluation.comparison compare "$d/pack.json" "$d/labels.json" "$d/baseline.json" "$d/no-agent.json" "$d/upstream.json" --events "$d/events.json" --relook "$d/relook.json" --rubric "$d/rubric.json" --baseline-review "$d/baseline-review.json" --no-agent-review "$d/no-agent-review.json" --relook-review "$d/relook-review.json" --out private/studio/report.json
+python -c "import json;assert json.load(open('private/studio/report.json'))==json.load(open('evaluation/fixtures/clear/expected.json'))"
+Push-Location private/studio
+python winter.py
+$v='../../evaluation/Winter-Cut.mp4'
+ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,duration,nb_frames -of compact $v
+ffmpeg -v error -xerror -i $v -f null -
+ffmpeg -hide_banner -i $v -af 'ebur128=peak=true' -vn -f null -
+Pop-Location
+~~~
+
+The render command requires the local ignored production workspace and its inputs. The committed MP4 plays independently. Verified 4,022 frames at 1280×720, 24 fps, 167.6 s including audio, −16.3 LUFS integrated and −1.5 dB true peak. Full decode passed. MP4 SHA-256 df8f7ee9dfe6e31c06e00e372746018a73f4f1a09caa8b33a882ea38d713b0a2. The cloud calls remain mocked. Next obtain the approvals in #1 and the smoke evidence in #12 before replacing the fixture sequences. No YouTube submission.
